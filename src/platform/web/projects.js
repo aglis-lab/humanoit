@@ -1,4 +1,4 @@
-import {validateGlb,validAsset,valid,validate,limit,extensions,problem,conflict} from '../project-file.js'
+import {validateGlb,validAsset,validImage,imageLimit,imageType,valid,validate,limit,extensions,problem,conflict} from '../project-file.js'
 
 export async function digest(bytes){
   const hash=await crypto.subtle.digest('SHA-256',bytes)
@@ -40,6 +40,14 @@ export function browserProjects(dir,id){
     if(mesh.size>limit)throw problem(413,'Choose a mesh under 256 MB.')
     return mesh
   }
+  async function readImage(file){
+    if(!validImage(file))throw problem(400,'Choose a PNG, JPEG or WebP filename.')
+    const image=await (await dir.getFileHandle(file)).getFile()
+    if(image.size>imageLimit)throw problem(413,'Choose an image under 32 MB.')
+    const bytes=new Uint8Array(await image.arrayBuffer())
+    if(!imageType(bytes))throw problem(415,'Choose a PNG, JPEG or WebP image.')
+    return bytes
+  }
   async function save(file,bytes,expected,signal){
     if(!valid(file)||!file.endsWith('.humanoit'))throw problem(400,'Save as a .humanoit project.')
     if(bytes.byteLength>limit)throw problem(413,'Project exceeds the 256 MB limit.')
@@ -75,5 +83,5 @@ export function browserProjects(dir,id){
     if(saved.version!==version)throw conflict()
     return {file,version,updated:saved.updated}
   }
-  return {folder:dir.name+'/',id,authorize,saveGlb,list,read,readMesh,save}
+  return {folder:dir.name+'/',id,authorize,saveGlb,list,read,readMesh,readImage,save}
 }

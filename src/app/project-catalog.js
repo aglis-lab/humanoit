@@ -9,11 +9,11 @@ const hairstyles=base+'/hairstyles'
 const url=(file,path=base)=>path+(file?'?file='+encodeURIComponent(file):'')
 const unavailable='Open Humanoit on its local server to use the Projects folder.'
 
-async function request({file,bytes,version,path=base,preview=false,mesh=false}={}){
+async function request({file,bytes,version,path=base,preview=false,mesh=false,image=false}={}){
   const headers={'X-Humanoit':'projects'}
   if(bytes)headers['Content-Type']='application/octet-stream'
   if(version)headers['X-Project-Version']=version
-  const target=url(file,path)+(preview?'&thumbnail=1':mesh?'&mesh=1':'')
+  const target=url(file,path)+(preview?'&thumbnail=1':mesh?'&mesh=1':image?'&image=1':'')
   const res=await fetch(target,{method:bytes?'POST':'GET',cache:'no-store',mode:'same-origin',redirect:'error',headers,body:bytes})
   if(!res.ok){
     const message=(await res.json().catch(()=>null))?.error
@@ -41,6 +41,10 @@ export let projectStore=web?null:{
   async readMesh(file){
     const response=await request({file,mesh:true})
     return new File([await response.blob()],file)
+  },
+  async readImage(file){
+    const response=await request({file,image:true})
+    return new Uint8Array(await response.arrayBuffer())
   },
   async saveGlb(file,bytes){return (await request({file,bytes})).json()},
   async listHairstyles(){

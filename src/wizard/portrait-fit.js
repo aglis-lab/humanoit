@@ -101,6 +101,15 @@ async function solve(ctx,stage,image,signal,step){
 export async function fitPortrait({ctx,state,imageUrl,imageId,stage,signal,onProgress}){
   if(!stages.includes(stage))throw Error('Choose a portrait fitting stage.')
   const url=reference(state,imageId,imageUrl)
+  return (await fitPortraitImage({ctx,url,stage,signal,onProgress})).message
+}
+
+export const portraitStages=stages
+// Fit one appearance stage from a local front portrait URL. Commits a single
+// undoable edit, or none when the stage finds no reliable improvement.
+export async function fitPortraitImage({ctx,url,stage,signal,onProgress}){
+  if(!stages.includes(stage))throw Error('Choose a portrait fitting stage.')
+  if(typeof url!=='string'||!url.startsWith('blob:'))throw Error('This local portrait is unavailable. Check the selected image.')
   const {s,origin}=ctx
   if(s.engine!=='epic'||s.rig||!s.head||!ctx.body.head)throw Error('Open an editable, unrigged MetaHuman face.')
   if(['skin','complexion','lips','lip-shape'].includes(stage)&&!inheritSource(s.look))
@@ -157,7 +166,7 @@ export async function fitPortrait({ctx,state,imageUrl,imageId,stage,signal,onPro
   }
   const {head={},look={},message}=result
   if(!Object.keys(head).length&&!Object.keys(look).length)
-    return 'Unchanged · '+(message||'No reliable improvement.')
+    return {applied:false,message:'Unchanged · '+(message||'No reliable improvement.')}
   let applied=false
   ctx.edit(current=>{
     Object.assign(current.head,head)
@@ -165,5 +174,5 @@ export async function fitPortrait({ctx,state,imageUrl,imageId,stage,signal,onPro
     applied=true
   },'commit',{panel:true,resetFit:stage==='eyes'||stage==='lip-shape'})
   if(!applied||ctx.s!==s)throw Error('Could not apply the portrait fit. Check editor warnings.')
-  return (stage==='eyes'?message:message+' Undo to restore.').slice(0,500)
+  return {applied:true,message:(stage==='eyes'?message:message+' Undo to restore.').slice(0,500)}
 }

@@ -15,7 +15,8 @@ const handlers={
   garmentImport:()=>import('./garment-import.js'),
   garmentBake:()=>import('./garment-bake.js'),
   headfit:()=>import('./headfit.js'),
-  fit:()=>import('./fit.js')
+  fit:()=>import('./fit.js'),
+  reference:()=>import('./reference.js')
 }
 const fitCleanups=new Set()
 export function clearPendingFit(ctx){for(const cleanup of fitCleanups)cleanup(ctx)}
@@ -65,7 +66,7 @@ export function runEditorCommand(ctx,access,name,input,options={}){
     return load().then(async module=>{
       guard()
       if(module.cleanup)fitCleanups.add(module.cleanup)
-      const result=await module.run(ctx,name,parsed.data,{signal,progress,guard,files:options.files,transfer:options.transfer})
+      const result=await module.run(ctx,name,parsed.data,{signal,progress,guard,files:options.files,capture:options.capture,transfer:options.transfer})
       signal.throwIfAborted()
       return tool.outputSchema.parse(result)
     })

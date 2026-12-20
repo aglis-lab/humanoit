@@ -11,6 +11,15 @@ function filename(file,suffix){
 }
 const valid=file=>filename(file,extensions)
 export const validAsset=file=>filename(file,/\.(glb|obj)$/i)
+// Reference photographs an assistant placed in the Projects folder.
+export const validImage=file=>filename(file,/\.(png|jpe?g|webp)$/i)
+export const imageLimit=32e6
+const imageTypes=[[[137,80,78,71],0,'image/png'],[[255,216,255],0,'image/jpeg'],[[87,69,66,80],8,'image/webp']]
+export function imageType(bytes){
+  for(const [magic,offset,type] of imageTypes)
+    if(bytes.length>offset+magic.length&&magic.every((b,i)=>bytes[offset+i]===b))return type
+  return null
+}
 export function validateGlb(file,bytes){
   if(!validAsset(file)||!file.endsWith('.glb')||!(bytes instanceof Uint8Array)||bytes.byteLength<20)
     throw problem(400,'Choose a valid GLB export.')

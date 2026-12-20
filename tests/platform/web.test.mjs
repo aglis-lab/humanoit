@@ -100,3 +100,16 @@ test('browser GLB writes preserve existing files and validate before creating',a
   assert.deepEqual(dir.files.get('Design.glb'),bytes)
   assert.deepEqual(await store.list(),[])
 })
+
+test('browser store reads reference images by name and signature without listing them',async()=>{
+  const dir=folder(),store=browserProjects(dir,'workspace')
+  const png=Uint8Array.from([137,80,78,71,13,10,26,10,0])
+  dir.files.set('Front.png',png)
+  dir.files.set('fake.jpg',strToU8('<svg/>'))
+  assert.deepEqual(await store.readImage('Front.png'),png)
+  await assert.rejects(store.readImage('fake.jpg'),{status:415})
+  for(const name of ['../Front.png','Front.gif','.hidden.png','Design.humanoit'])
+    await assert.rejects(store.readImage(name),{status:400})
+  await assert.rejects(store.readImage('Missing.webp'),{name:'NotFoundError'})
+  assert.deepEqual(await store.list(),[])
+})
