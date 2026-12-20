@@ -233,9 +233,9 @@ const ctx={
           }))return
         }
       }
-      if(scene&&end&&ctx.gazeGoal&&(pose||ctx.tab==='Body'||ctx.s.pose!==ctx.pending.s.pose))aimAtTarget(ctx)
       const adjust=end&&(range||measure||ctx.rebounds)
       if(scene&&end&&pose&&ctx.supports?.size)applySupports(ctx)
+      if(scene&&end&&ctx.gazeGoal&&(pose||ctx.tab==='Body'||ctx.s.pose!==ctx.pending.s.pose))aimAtTarget(ctx)
       if(scene)ctx.draw(!!fit,measure&&!resetFit,adjust,bodyEditing,options.blendPreview)
       else if(adjust)ctx.cachedBounds=ctx.rangeTable()
       // A slider release is another solve. Preserve its result even after
