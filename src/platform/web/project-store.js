@@ -128,6 +128,9 @@ export async function createProjectStore({
     readMesh(file,folderId){
       return access(folderId,entry=>entry.files.readMesh(file))
     },
+    readImage(file,folderId){
+      return access(folderId,entry=>entry.files.readImage(file))
+    },
     saveGlb(file,bytes,folderId,signal){
       return lock(()=>access(folderId,async entry=>{
         if(!entry.sessionOnly&&(await load())?.id!==entry.id)throw changed()

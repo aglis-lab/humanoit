@@ -121,3 +121,23 @@ test('mesh fitting reads only a named OBJ or GLB in Projects',async t=>{
     assert.equal((await get('alias.obj','&mesh=1')).status,404)
   }
 })
+
+test('reference images are read only by name, type and size from Projects',async t=>{
+  const {dir,get}=await fixture(t)
+  const jpg=Uint8Array.from([255,216,255,224,0,16,74,70,73,70])
+  await writeFile(join(dir,'Front.JPG'),jpg)
+  await writeFile(join(dir,'fake.png'),'<svg/>')
+  const response=await get('Front.JPG','&image=1')
+  assert.equal(response.status,200)
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()),jpg)
+  assert.equal((await get('Front.JPG')).status,400)
+  assert.equal((await get('Front.JPG','&image=1&thumbnail=1')).status,400)
+  assert.equal((await get('fake.png','&image=1')).status,415)
+  assert.equal((await get('Missing.webp','&image=1')).status,404)
+  for(const file of ['../Front.JPG','.hidden.png','Front.gif','Target.humanoit','https://site/path.png'])
+    assert.equal((await get(file,'&image=1')).status,400)
+  if(process.platform!=='win32'){
+    await symlink(join(dir,'Front.JPG'),join(dir,'alias.jpg'))
+    assert.equal((await get('alias.jpg','&image=1')).status,404)
+  }
+})

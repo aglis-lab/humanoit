@@ -44,7 +44,7 @@ const sources=[
     .map(file=>'scripts/cloth-bake/'+file),
   ...['lime','magenta'].flatMap(key=>['front','back','wearerLeft','wearerRight'].map(view=>'public/hair-bust/'+key+'-'+view+'.png')),
   'skills/humanoit-clothing/references/materials.md','skills/humanoit-clothing/SKILL.md',
-  'skills/humanoit-hair/references/photo.md','mcp/SKILL.md',...['wizard','fitting','face','tripo','smoothing','stylization','anime'].map(name=>'skills/humanoit-'+name+'/SKILL.md'),
+  'skills/humanoit-hair/references/photo.md','mcp/SKILL.md','mcp/QUICKSTART.md',...['wizard','fitting','face','tripo','smoothing','stylization','anime'].map(name=>'skills/humanoit-'+name+'/SKILL.md'),
   'skills/humanoit-fitting/references/first-pass.md','skills/humanoit-face/references/style.md','AUTHORS','LICENSE','LICENSES.md','public/body/NOTICE.txt','public/body/LICENSE.txt',
   'public/hair-solver/NOTICE.txt','public/hair-solver/LICENSE',
   ...['index.html','GroomLab-LICENSE.txt','GroomLab-NOTICE.txt','Humanoit.txt','Unreal-Engine.txt','OpenRigLogic.txt','NixieFX.txt','BodyParts3D.txt',
@@ -61,7 +61,7 @@ const bundledSources=new Set([...entries,'services/anatomy-source.mjs','companio
   'src/automation/garment-import-protocol.js','src/automation/garment-bake-protocol.js',
   'src/automation/wizard-protocol.js','src/automation/groom-protocol.js','src/automation/outfit-protocol.js',
   'src/automation/hair-guidance.js','src/automation/design-protocol.js','src/hair-studio/design/schema.js',
-  'src/studio/preview-fields.js','src/automation/controls-protocol.js','src/automation/files-protocol.js','src/automation/fit-protocol.js','src/automation/headfit-protocol.js','src/platform/project-file.js',
+  'src/studio/preview-fields.js','src/automation/controls-protocol.js','src/automation/files-protocol.js','src/automation/fit-protocol.js','src/automation/headfit-protocol.js','src/automation/reference-protocol.js','src/platform/project-file.js',
   ...['dna','geometry','rig','archive'].map(name=>'services/character-body/'+name+'.mjs')])
 
 async function bundleMcp(stage){

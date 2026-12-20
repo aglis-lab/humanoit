@@ -155,6 +155,21 @@ const {image} = await runEditorCommand(ctx, access, 'humanoit_capture',
 
 Run `node scripts/qa/mcp-refinement.mjs` with Chrome and a development server running on port 5848. Override the editor URL with `HUMANOIT_URL`. This check uses the local character pack and does not save the project or renders.
 
+### Match reference photos
+
+An assistant can fit the character to photographs with the same local solvers as **References → Auto Align** and **Solve Appearance**. No provider account is needed. The [quickstart](../mcp/QUICKSTART.md) ships as `humanoit://quickstart` and as the `match-photo` prompt.
+
+| Tool | What it does | Permissions |
+| --- | --- | --- |
+| `humanoit_fit_references` | Auto Align for the body (front, side, back) or the face (front plus one profile). One Undo step | Control |
+| `humanoit_fit_portrait` | One appearance stage from a front portrait: skin, complexion, eyes, brows, lighting or lips | Control |
+| `humanoit_likeness` | Scores the face or body against a photo and returns a side-by-side PNG. No edits | Control and viewport captures |
+| `humanoit_match_photo` | Runs body, face, eyes, brows and skin in order, with scores before and after when captures are allowed | Control |
+
+Each image is either a PNG, JPEG or WebP file in the Projects folder, such as `{"file":"front.jpg"}`, or a slot on the project's reference board, such as `{"board":"Face front"}`. Files also need project file access. The editor reads them only for the call and never adds them to the project or the project list. Close **References** before measuring likeness.
+
+The face score aligns 478 MediaPipe landmarks from the photo and from a bald front render, then reports each region's error as a percentage of the eye distance. The body score compares limb proportions and the normalized silhouette. Both measure geometry only, so inspect the comparison image as well.
+
 ### Compare a fit without auto-framing
 
 After leaving References and pausing playback and turntable, capture with `{"angle":"current","width":1200,"height":900}`. This uses the camera's present pose at the requested aspect. It ignores focus and side. The returned `cameraKey` contains image dimensions and rounded world and projection matrices. Compare it between takes. A matching key leaves lighting, expression and placement to check separately. See the [private comparison recipes](../skills/humanoit-fitting/references/measure.md) for paired images and measured slider proposals.
