@@ -1,5 +1,5 @@
 import {strToU8,zlibSync} from 'fflate'
-import {BufferGeometry,BufferAttribute,Vector3,Color,MathUtils,DataTexture,Mesh,MeshPhysicalMaterial,LinearFilter,LinearMipmapLinearFilter,SRGBColorSpace,DoubleSide} from 'three'
+import {BufferGeometry,BufferAttribute,Vector3,Color,MathUtils,DataTexture,Mesh,MeshPhysicalMaterial,MeshStandardMaterial,LinearFilter,LinearMipmapLinearFilter,SRGBColorSpace,DoubleSide,RepeatWrapping,ClampToEdgeWrapping} from 'three'
 import {writeGlb} from '../../rig/sparse.js'
 import {N,accentMask} from '../curves.js'
 import {guideRootLengths,lockRootLengths,pigmentSampler} from '../root-pigment.js'
@@ -247,6 +247,48 @@ export function staticMesh(bake,fibers,look){
   return mesh
 }
 
+// Average the 512 px strand streaks down to a smaller tile. Both the game
+// pack and the whole-character shell use the same filter.
+function streakTile(core,size){
+  const scale=512/size,streaks=new Uint8ClampedArray(size*size)
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    let sum=0
+    for(let j=0;j<scale;j++)for(let i=0;i<scale;i++)sum+=core.streaks[(y*scale+j)*512+x*scale+i]
+    streaks[y*size+x]=228+(sum/(scale*scale)-227)*Math.sqrt(scale)
+  }
+  return streaks
+}
+
+// Opaque hair volume for small whole-character triangle budgets. It uses
+// the crowd level's shading, in the same portrait space as staticMesh, so
+// it suits stylized characters and distant LODs. No alpha sorting needed.
+export function shellMesh(bake,fibers,look,core,size=256){
+  const {positions,normals,colors,indices}=attributes(core,bake,look,lockPigment(bake,fibers,look),true)
+  for(let i=0;i<positions.length;i+=3)for(let d=0;d<3;d++)positions[i+d]+=scalpOrigin[d]
+  const geo=new BufferGeometry()
+  geo.setAttribute('position',new BufferAttribute(positions,3))
+  geo.setAttribute('normal',new BufferAttribute(normals,3))
+  geo.setAttribute('color',new BufferAttribute(colors,4,true))
+  geo.setAttribute('uv',new BufferAttribute(core.uv.slice(),2))
+  geo.setIndex(new BufferAttribute(indices,1))
+  const streaks=streakTile(core,size),rgba=new Uint8Array(size*size*4)
+  for(let i=0;i<streaks.length;i++){rgba[4*i]=rgba[4*i+1]=rgba[4*i+2]=streaks[i];rgba[4*i+3]=255}
+  const map=new DataTexture(rgba,size,size)
+  map.wrapS=RepeatWrapping
+  map.wrapT=ClampToEdgeWrapping
+  map.magFilter=LinearFilter
+  map.minFilter=LinearMipmapLinearFilter
+  map.generateMipmaps=true
+  map.colorSpace=SRGBColorSpace
+  map.needsUpdate=true
+  const gloss=(look.groom.gloss??35)/100
+  const material=new MeshStandardMaterial({name:'Hair shell',map,vertexColors:true,metalness:0,roughness:.91-.38*gloss})
+  const mesh=new Mesh(geo,material)
+  mesh.name='Hair shell'
+  mesh.dispose=()=>{geo.dispose();map.dispose();material.dispose()}
+  return mesh
+}
+
 export function gameGlb({bake,fibers,look,core,cards,rig}){
   const paint=lockPigment(bake,fibers,look)
   return assembleGameGlb(rig,({json,accessor,attribute,view})=>{
@@ -279,14 +321,9 @@ export function gameGlb({bake,fibers,look,core,cards,rig}){
         const blend=cards.atlas.size>512
         Object.assign(material,{name:'Hair contour',alphaMode:blend?'BLEND':'MASK',alphaCutoff:blend?undefined:.24,doubleSided:true})
       }else{
-        const size=cards?cards.atlas.size/2:128,scale=512/size
+        const size=cards?cards.atlas.size/2:128
         pbr.roughnessFactor+=.20
-        const streaks=new Uint8ClampedArray(size*size)
-        for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-          let sum=0
-          for(let j=0;j<scale;j++)for(let i=0;i<scale;i++)sum+=core.streaks[(y*scale+j)*512+x*scale+i]
-          streaks[y*size+x]=228+(sum/(scale*scale)-227)*Math.sqrt(scale)
-        }
+        const streaks=streakTile(core,size)
         // Treat trailing fibers as distinct subpixel edges. Modulating the
         // clip threshold by longitudinal streak softens the blunt end of a
         // decimated mass. Surviving fragments still contribute to depth.

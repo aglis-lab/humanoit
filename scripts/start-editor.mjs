@@ -1,5 +1,6 @@
 // Local users get the deployed browser app. Only deploy/web.mjs handles HTTP.
-// Companion runs as a separate, explicitly paired process.
+// Companion stays an explicitly paired service. scripts/start-local.mjs runs
+// both; `npm run dev:editor` runs this file alone.
 import {once} from 'node:events'
 import {readFile,realpath} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -56,7 +57,9 @@ export async function startEditor(args){
   await stageLocalCompanion('output/web')
   await indexLocalLibrary()
   await serveEditor(port)
-  console.log('Humanoit Editor at http://localhost:'+port+'/editor')
+  const url='http://localhost:'+port+'/editor'
+  console.log('Humanoit Editor at '+url)
+  return url
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){

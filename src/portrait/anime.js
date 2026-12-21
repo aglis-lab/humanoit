@@ -239,8 +239,8 @@ export function createAnimeRig(){
   }
   update({})
   const bridge=eyes.level+.02
-  return {group,head:surface.head,update,dispose,projectChin,shading:look=>updateAnimeUniforms(skin.uniforms,look),
-    eyeSeat:new T.Vector3(0,bridge,surface.depth(0,bridge))}
+  return {group,head:surface.head,depth:surface.depth,skinColor:skin.uniforms.skin.value,update,dispose,projectChin,
+    shading:look=>updateAnimeUniforms(skin.uniforms,look),eyeSeat:new T.Vector3(0,bridge,surface.depth(0,bridge))}
 }
 
 export function animeAttachment(body){
@@ -277,6 +277,13 @@ export function animeAttachment(body){
     neck.update(m)
     return {positions:m.positions,normals:m.normals,triangles:neck.triangles}
   }
-  return {...rig,restMatrix,gaze,surface,update,removed:neck.removed,triangles:neck.triangles,
+  // Exports sample the head, neck and line work at fixed expressions,
+  // then return to the expression of the last sampled frame.
+  function pose(channels,m){
+    rig.update(channels)
+    neck.update(m)
+  }
+  const channels=m=>animeChannels(body.head.rawControls,m.head.raw)
+  return {...rig,restMatrix,gaze,surface,update,pose,channels,removed:neck.removed,triangles:neck.triangles,
     dispose(){neck.dispose();rig.dispose()}}
 }

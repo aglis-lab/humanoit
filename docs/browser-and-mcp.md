@@ -22,8 +22,8 @@ flowchart LR
 
 ## Try it locally
 
-1. Run `npm ci` with Node 22.12 or newer. Run `npm run dev`. Open [the local editor](http://localhost:5848/editor) in desktop Chrome or Edge.
-2. Choose **Copy AI instructions** for an assistant that can run commands on this computer, or copy the command into Terminal or PowerShell. Keep Companion running. Connect, approve the exact origin, then [set up editor files](packages.md). Choose a writable Projects folder in **Open** or **Save As**.
+1. Run `npm ci` with Node 22.12 or newer. Run `npm run dev`. It starts Companion and opens [the local editor](http://localhost:5848/editor). Use desktop Chrome or Edge.
+2. Keep the terminal open. Connect, approve the exact origin, then [set up editor files](packages.md). Choose a writable Projects folder in **Open** or **Save As**.
 3. Open a project. In **Settings → Integrations → AI assistant (MCP)**, optionally check **Allow editor control**. Click **Enable MCP**. If prompted, click **Connect** and approve the editor address. Select **Copy instructions**. Paste the line into a trusted, local MCP-capable assistant. If prompted by the browser, allow local network access for the editor. Close Settings before requesting an edit.
 4. If the status says **Connected · Inspect only**, check **Allow editor control** and confirm the prompt to grant control without pairing again. Uncheck it to revoke control immediately. While Settings is open, inspection works and reports the editor as busy. Close Settings to allow edits. Neither Save nor Cancel changes the session permissions.
 5. Ask the assistant to inspect the outfit, open Clothing and dye a specific garment. Check the viewport and use Undo as needed. The user decides what to save. Click **MCP** in the top bar to open Settings. Your permission choices are saved immediately in this browser, even before you enable MCP. **Disable MCP** revokes the connection and turns off automatic reconnection.
@@ -126,6 +126,7 @@ The tab generates a five-minute random code in memory. Copying starts connection
 | humanoit_check_garment_motion | With control and capture access, check visible sewn clothing in Dynamic. Stop playback, open Body or Clothing and pass the current outfit version and an optional angle. Returns three decoded views, times, backend and pin counts. With a wizard target, publishes the evidence and returns a revision. Restores the fitting pose without saving. |
 | humanoit_smooth_face | Smooth or restore a local patch of facial skin with editor control. Image points also require viewport capture access. |
 | humanoit_save_project | With project access, save a new copy by name or update the current file. Pass `expectedFile` with the exact working filename including extension to stop if the user switched projects. |
+| humanoit_export | With project access, write a new GLB to Projects. For `preset:"game"`, `triangles` fits the whole file into a range (`hero`, `standard`, `low`, `mobile`, `tiny` or `{"max":6500}`), `hair` chooses `auto`, `cards` or `shell`, and `hiddenSkin:false` keeps skin under clothing. With the Anime face rig on, `face:"anime"` (default) exports the illustrated head and `face:"native"` the MetaHuman head. The result reports the final count and the exported `face`. |
 
 The [assistant guide](../mcp/SKILL.md) is available as `humanoit://guide` and an MCP prompt.
 

@@ -4,9 +4,10 @@ import {includeHairNotice} from '../export-terms.js'
 import {scalpOrigin} from '../scalp-field.js'
 import {buildCards} from './cards.js'
 import {gameCores,frameFringe,midCoverage} from './game-core.js'
+export {gameCores} from './game-core.js'
 import {gameRig,clipFor} from './game-rig.js'
 import {gameGlb} from './game-glb.js'
-export {staticMesh} from './game-glb.js'
+export {staticMesh,shellMesh} from './game-glb.js'
 
 const levels=[
   {name:'near',minHeadPixels:180,budget:3000,size:1024},

@@ -144,77 +144,87 @@ function ribbon(group,name,segments,rows,depth,clearance,neutral,halfWidth={valu
   }
 }
 
+const ink=new T.Color(0x935949),shade=new T.Color(0xc07968)
+const enamel=new T.Color(0xfff4ec),throat=new T.Color(0x572333)
+const tongue=new T.Color(0xe27f82),root=new T.Color(0xbb5566)
+// Cross sections of the mouth and nose ribbons, top to bottom. Each draw
+// calls point(x, y, tint, alpha) once per row for a position u in [-1, 1].
+export const mouthRows=18,noseRows=5
+export function mouthStrokes({jawOpen=0,smile=0,pucker=0}={}){
+  const jaw=sat(jawOpen),round=sat(pucker),grin=sat(smile)*(1-round)
+  const width=.071+.024*grin-.041*round+.002*jaw
+  const opened=smooth(.01,.18,jaw)
+  const neutral=(1-opened)*(1-grin)*(1-round)
+  const upper=ink.clone().lerp(throat,.8*opened)
+  function mouth(u,point){
+    // Carry the same closed crease around the dimple, so the
+    // profile stroke still lies directly on the cheek when turning.
+    const x=(width+.092*neutral)*u,t=u*u,falloff=Math.sqrt(1-t)
+    const arch=(.003+.014*grin)*t
+    const top=.1517+arch+.004*grin-.002*round-.075*jaw*(.13*(1-grin)+.34*round)*(1-falloff)
+    const height=.075*jaw*falloff*(1-.38*t*(1-round))
+    const bottom=top-height
+    const edge=(.0037+.0006*round)*Math.pow(falloff,.64)
+    // A neutral mouth has two fine strokes with a light break in
+    // the centre. Join them continuously as the jaw starts to move.
+    const gap=neutral*(1-smooth(.004,.024,Math.abs(x)))
+    const weight=(.72+.28*opened)*(1-.91*gap)
+    point(x,top+1.8*edge,upper,0)
+    point(x,top+.8*edge,upper,weight)
+    point(x,top,upper,weight)
+
+    // Taper the enamel into the dark corners and reveal the tongue
+    // from below. The strips collapse beneath the ink at full closure.
+    const teeth=height*(.16+.18*grin)*(1-round)*(1-smooth(.55,.95,Math.abs(u)))
+    point(x,top,enamel,opened)
+    point(x,top-teeth,enamel,opened)
+    point(x,top-teeth,throat,opened)
+    const tip=bottom+height*.42*(1-t*(1-.61*round))
+    const high=top-teeth
+    point(x,(2*high+tip)/3,throat,opened)
+    point(x,(high+2*tip)/3,throat,opened)
+    point(x,tip,throat,opened)
+    point(x,tip,tongue,opened)
+    point(x,(tip+bottom)/2,tongue,opened)
+    point(x,bottom,root,opened)
+    point(x,bottom,ink,weight)
+    point(x,bottom-.8*edge,ink,weight)
+    point(x,bottom-1.8*edge,ink,0)
+
+    const low=top-.075*jaw-.029
+    point(x,low+.014,shade,0)
+    point(x,low,shade,.31*(1-smooth(0,.65,Math.abs(x/width))))
+    point(x,low-.013,shade,0)
+  }
+  function nose(u,point){
+    const x=.009*u,y=.252-.003*u
+    const opacity=.65*(1-u*u)**2
+    point(x,y+.025,shade,0)
+    point(x,y+.007,shade,opacity*.59)
+    point(x,y,ink,opacity)
+    point(x,y-.004,shade,opacity*.63)
+    point(x,y-.011,shade,0)
+  }
+  return {width,neutral,mouth,nose}
+}
+
 export function createAnimeMouth(depth){
   const group=new T.Group()
   group.name='Anime articulation'
   const neutral={value:1},halfWidth={value:0}
   // The lip crease is narrower than one skull facet. Leave a small
   // clearance for the difference between analytic and triangulated depth.
-  const mouth=ribbon(group,'Mouth · lip line, enamel, cavity and tongue',56,18,depth,.0026,neutral,halfWidth)
-  const nose=ribbon(group,'Nose · underside accent',10,5,depth,.0015)
-  const ink=new T.Color(0x935949),shade=new T.Color(0xc07968)
-  const enamel=new T.Color(0xfff4ec),throat=new T.Color(0x572333)
-  const tongue=new T.Color(0xe27f82),root=new T.Color(0xbb5566)
-  const upper=new T.Color()
+  const mouth=ribbon(group,'Mouth · lip line, enamel, cavity and tongue',56,mouthRows,depth,.0026,neutral,halfWidth)
+  const nose=ribbon(group,'Nose · underside accent',10,noseRows,depth,.0015)
   let lastJaw,lastSmile,lastPucker
   function update({jawOpen=0,smile=0,pucker=0}={}){
     if(lastJaw===jawOpen&&lastSmile===smile&&lastPucker===pucker)return
     lastJaw=jawOpen;lastSmile=smile;lastPucker=pucker
-    const jaw=sat(jawOpen),round=sat(pucker),grin=sat(smile)*(1-round)
-    const width=.071+.024*grin-.041*round+.002*jaw
-    halfWidth.value=width
-    const opened=smooth(.01,.18,jaw)
-    neutral.value=(1-opened)*(1-grin)*(1-round)
-    upper.copy(ink).lerp(throat,.8*opened)
-    mouth((u,point)=>{
-      // Carry the same closed crease around the dimple, so the
-      // profile stroke still lies directly on the cheek when turning.
-      const x=(width+.092*neutral.value)*u,t=u*u,falloff=Math.sqrt(1-t)
-      const arch=(.003+.014*grin)*t
-      const top=.1517+arch+.004*grin-.002*round-.075*jaw*(.13*(1-grin)+.34*round)*(1-falloff)
-      const height=.075*jaw*falloff*(1-.38*t*(1-round))
-      const bottom=top-height
-      const edge=(.0037+.0006*round)*Math.pow(falloff,.64)
-      // A neutral mouth has two fine strokes with a light break in
-      // the centre. Join them continuously as the jaw starts to move.
-      const gap=neutral.value*(1-smooth(.004,.024,Math.abs(x)))
-      const weight=(.72+.28*opened)*(1-.91*gap)
-      point(x,top+1.8*edge,upper,0)
-      point(x,top+.8*edge,upper,weight)
-      point(x,top,upper,weight)
-
-      // Taper the enamel into the dark corners and reveal the tongue
-      // from below. The strips collapse beneath the ink at full closure.
-      const teeth=height*(.16+.18*grin)*(1-round)*(1-smooth(.55,.95,Math.abs(u)))
-      point(x,top,enamel,opened)
-      point(x,top-teeth,enamel,opened)
-      point(x,top-teeth,throat,opened)
-      const tip=bottom+height*.42*(1-t*(1-.61*round))
-      const high=top-teeth
-      point(x,(2*high+tip)/3,throat,opened)
-      point(x,(high+2*tip)/3,throat,opened)
-      point(x,tip,throat,opened)
-      point(x,tip,tongue,opened)
-      point(x,(tip+bottom)/2,tongue,opened)
-      point(x,bottom,root,opened)
-      point(x,bottom,ink,weight)
-      point(x,bottom-.8*edge,ink,weight)
-      point(x,bottom-1.8*edge,ink,0)
-
-      const low=top-.075*jaw-.029
-      point(x,low+.014,shade,0)
-      point(x,low,shade,.31*(1-smooth(0,.65,Math.abs(x/width))))
-      point(x,low-.013,shade,0)
-    })
-    nose((u,point)=>{
-      const x=.009*u,y=.252-.003*u
-      const opacity=.65*(1-u*u)**2
-      point(x,y+.025,shade,0)
-      point(x,y+.007,shade,opacity*.59)
-      point(x,y,ink,opacity)
-      point(x,y-.004,shade,opacity*.63)
-      point(x,y-.011,shade,0)
-    })
+    const strokes=mouthStrokes({jawOpen,smile,pucker})
+    halfWidth.value=strokes.width
+    neutral.value=strokes.neutral
+    mouth(strokes.mouth)
+    nose(strokes.nose)
   }
   function dispose(){
     for(const mesh of group.children){mesh.geometry.dispose();mesh.material.dispose()}

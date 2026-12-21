@@ -40,9 +40,14 @@ export async function run(ctx,name,args,{signal,progress}){
   }
 }
 
-async function exportGlb(ctx,{preset,name,textureSize=ctx.resolution},folderId,signal,progress){
+async function exportGlb(ctx,{preset,name,textureSize=ctx.resolution,triangles,hair,hiddenSkin,face},folderId,signal,progress){
   if(preset!=='rigged'&&ctx.s.engine!=='epic')
     throw new CommandError('This character supports the rigged preset only.')
+  if(preset!=='game'&&(triangles!==undefined||hair!==undefined||hiddenSkin!==undefined||face!==undefined))
+    throw new CommandError('Triangle budgets, hair geometry, hidden skin and the face choice apply to the game preset only.')
+  let lod,used
+  const options={game:{triangles:triangles==='full'?null:triangles??null,hair,hiddenSkin:hiddenSkin!==false,face:face??'anime'},
+    onTriangles:report=>{lod=report},onFace:value=>{used=value}}
   if(preset==='animation'&&!isRigged(ctx.s))
     throw new CommandError('Build the animation rig in Pose → Rigging first.')
   const result=await ctx.task('Preparing GLB export…',async()=>{
@@ -61,10 +66,15 @@ async function exportGlb(ctx,{preset,name,textureSize=ctx.resolution},folderId,s
         const saved=await projectStore.saveGlb(file,bytes,folderId,signal)
         if(saved.file!==file||!saved.version)throw Error('Could not verify GLB.')
         ctx.notify('Exported '+file+' to Projects.')
-        return {file,bytes:bytes.byteLength,preset,textureSize}
-      })
+        const result={file,bytes:bytes.byteLength,preset,textureSize}
+        if(lod)result.triangles={budget:lod.budget,min:lod.min,max:lod.max,count:lod.trianglesAfter,before:lod.trianglesBefore,
+          hiddenSkin:lod.hiddenSkin,removed:[...new Set(lod.removed.map(r=>r.role))]}
+        if(used)result.face=used
+        return result
+      },options)
     }catch(error){
       if(error instanceof CommandError)return error
+      if(/^Could not fit /.test(error.message))return new CommandError(error.message)
       if(error.status===409)return new CommandError('Choose a new export name. Existing files are never replaced.')
       if(error.status===413)return new CommandError('GLB exceeds 256 MB. Reduce the texture size.')
       throw error

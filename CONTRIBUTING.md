@@ -18,7 +18,7 @@ Include the steps, expected result, actual result, browser and operating system.
 
 ## Run and test the editor
 
-- `npm run dev` starts the browser editor. The separate `npm run dev:backend` profile gives the editor direct access to local packages and provider settings. Keep it on loopback.
+- `npm run dev` starts Companion and the browser editor in one process and opens the editor. `npm run dev:editor` starts the editor alone. The separate `npm run dev:backend` profile gives the editor direct access to local packages and provider settings. Keep it on loopback.
 - With the development server running, use `node scripts/qa/settings.mjs` to check Settings with mock credentials or `node scripts/qa/cloth-cache.mjs` to exercise Dynamic previews in an isolated Chrome profile.
 - `npm run build` writes to `dist/`. To host the editor with Companion, set `HUMANOIT_EDITOR_ORIGIN` to the exact HTTPS origin, run `npm run build:web` and serve only `output/web/`. See [build and verification](docs/companion.md#build-and-verify) and the [release checklist](docs/packages.md#release-review). [Railway publishing](docs/companion.md#railway-releases) is a separate maintainer task.
 

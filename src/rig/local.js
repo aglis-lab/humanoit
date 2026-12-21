@@ -54,8 +54,15 @@ export async function removeRig(ctx){
 }
 // Fit the face directly for a game export without creating DNA files,
 // locking the editor or replacing the user's existing animation rig.
-export async function exportGame(ctx,name,onGarments,options){
+// triangles takes a budget id from rig/budget.js or {max, min}. Without it
+// the export keeps full detail. hair is 'auto', 'cards' or 'shell'.
+// face 'anime' keeps the illustrated head when the Anime face rig is on.
+// 'native' always exports the source head. onFace reports the result.
+export async function exportGame(ctx,name,onGarments,{rig:game,triangles=null,hair,hiddenSkin=true,onTriangles,face='anime',onFace}={}){
   if(ctx.s.engine!=='epic')throw Error('Choose a MetaHuman character for game export.')
+  if(!['anime','native'].includes(face))throw Error('Choose the anime or native face.')
+  const {resolveBudget}=await import('./budget-tiers.js')
+  const budget=resolveBudget(triangles)
   const state=neutralState(ctx.snapshot()),step=progress(ctx)
   try{
     await step('Preparing the game skeleton…')
@@ -63,8 +70,12 @@ export async function exportGame(ctx,name,onGarments,options){
     const shapes=await transientShapes(ctx.runtime.root.head,state.head,
       (i,n)=>step('Fitting expressions · '+i+' / '+n))
     ctx.stage.update(m,{...state.look,shade:'studio'},false)
+    const anime=face==='anime'&&ctx.stage.figure.animeFaceActive===true
+    const animeFace=anime&&{detail:(await import('../portrait/anime-export.js')).animeDetail(budget?.max)}
+    onFace?.(anime?'anime':'native')
     return await withBakedHair(ctx,()=>glb(ctx.stage,name,ctx.resolution||2048,
-      {state,shapes,game:options||true,progress:step},{onGarments}))
+      {state,shapes,game:game||true,triangles:budget&&triangles,hiddenSkin,onTriangles,animeFace,progress:step},{onGarments}),
+      {hair:hair??(budget?'auto':'cards'),triangles:budget?.max})
   }finally{ctx.draw();ctx.repaint()}
 }
 export async function exportAnimation(ctx,name,onGarments){

@@ -12,7 +12,7 @@ const profiles=[
   [.5,.373,.418,-.43],[.59,.38,.431,-.438],[.7,.374,.416,-.424],
   [.8,.343,.37,-.383],[.9,.271,.285,-.302],[.97,.174,.173,-.198],[1,0,0,0]
 ].map(([y,w,f,b])=>[latitude(y),w,(f+b)/2,(f-b)/2])
-function section(y){
+export function section(y){
   const t=latitude(y)
   let i=0
   while(i<profiles.length-2&&t>profiles[i+1][0])i++

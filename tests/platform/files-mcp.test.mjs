@@ -21,6 +21,19 @@ test('project tools only accept workspace filenames and supported GLB options',(
   assert(!accepts('export',{preset:'game',acceptTerms:true}))
   assert(!accepts('export',{preset:'game',textureSize:999}))
   for(const preset of ['rigged','animation','game'])assert(accepts('export',{preset,textureSize:512}))
+  for(const triangles of ['full','hero','standard','low','mobile','tiny',{max:6500},{max:6500,min:4000}])
+    assert(accepts('export',{preset:'game',triangles,hair:'shell',hiddenSkin:false}))
+  for(const triangles of ['huge',{max:100},{max:300000},{max:6500.5},{min:10},{max:6500,extra:1}])
+    assert(!accepts('export',{preset:'game',triangles}))
+  assert(!accepts('export',{preset:'game',hair:'wig'}))
+  for(const face of ['anime','native'])assert(accepts('export',{preset:'game',face}))
+  assert(!accepts('export',{preset:'game',face:'cartoon'}))
+})
+test('triangle budgets and hair geometry apply to the game preset only',async()=>{
+  const ctx={origin:{},s:{engine:'epic'}}
+  const options={signal:new AbortController().signal,progress:()=>{}}
+  for(const extra of [{triangles:'mobile'},{hair:'shell'},{hiddenSkin:false},{face:'native'}])
+    await assert.rejects(run(ctx,'humanoit_export',{preset:'rigged',...extra},options),/game preset only/)
 })
 test('project commands route only through the active editor and suppress unrelated metadata',async t=>{
   const options={signal:new AbortController().signal,progress:()=>{}}

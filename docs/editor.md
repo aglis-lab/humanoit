@@ -6,9 +6,11 @@ Start with [Run locally](../README.md#run-locally). This walkthrough uses the Pe
 
 Humanoit opens in a browser tab. A second program, Companion, prepares the files the editor needs on your computer. The tab waits for Companion before displaying the character.
 
+One tab per browser profile can hold the editor. Opening another tab moves the editor there. The earlier tab shows **Use here** to take it back. A tab with unsaved work or a running task keeps the editor, and the new tab asks you to finish or save first.
+
 If you see **Allow access to Companion**, click **Request access** and choose **Allow** in the browser prompt. This lets the site find Companion on your computer. You’ll approve the connection separately.
 
-1. In the startup window, review **Show command** and run the displayed command in Terminal or PowerShell. **Copy AI instructions** gives the same setup task to a local assistant that can run commands. Leave Companion running.
+1. From a source checkout, `npm run dev` already runs Companion, so continue with step 2. Otherwise, in the startup window, review **Show command** and run the displayed command in Terminal or PowerShell. **Copy AI instructions** gives the same setup task to a local assistant that can run commands. Leave Companion running.
 2. When the status changes to **Companion is running**, choose **Connect**. In the approval window check that the address matches your editor tab before choosing **Allow connection**. Only approve an editor you trust.
 3. Review the file list and terms, then choose **Download**. Companion verifies each package and prepares the character locally. If the transfer stops, choose **Download** again to reuse the verified files.
 
@@ -179,10 +181,53 @@ Use **Save As** to choose a project folder and keep an editable copy before buil
 
 - **A posed character for another viewer** — Choose **Export → Rigged model** for a GLB with the visible outfit. The exported mesh keeps the posed fit. Live cloth simulation stays in the editor.
 - **A character with motion** — In **Pose → Rigging**, choose **Build rig**. Shape editing locks while the rig is attached. Choose **Portable · 4 weights** for standard Three.js playback. Under **GLB motion**, select a clip and set its range or choose **Use full clip**, then **Export animation rig**. Choose **Remove rig** to edit proportions again.
+- **A game character in a triangle range** — Choose **Export → Game-ready GLB**, then pick a **Triangle budget**. See [game exports in a triangle range](#game-exports-in-a-triangle-range).
 - **Surface detail** — Choose **Export → Material maps** for face and body PNGs or **Face textures** for the face alone. **Surface model** exports OBJ geometry only.
 - **A still image** — Frame the shot, choose the shading mode and click the camera icon above the viewport. **Export → Viewport image** produces the same PNG.
 
 An editable project can include local assets. Review the [component terms](../LICENSES.md) before sharing one.
+
+### Game exports in a triangle range
+
+**Game-ready GLB** writes a neutral A-pose with 52 Mixamo bones and 51 facial shapes. **Triangle budget** fits the whole file, including clothing, hair, eyes and teeth, into a range:
+
+| Budget | Triangles | Typical use |
+| --- | --- | --- |
+| Full detail | No reduction | Offline rendering |
+| Hero | 20,000–30,000 | Close-ups and cutscenes |
+| Standard | 12,000–20,000 | Third-person player character |
+| Low | 7,000–12,000 | Party members and NPCs |
+| Mobile | 4,000–7,000 | Mobile, VR and stylized games |
+| Tiny | 2,000–4,000 | Crowds and distant LOD |
+
+The export aims near the top of the range. It removes parts in about the same order as MetaHuman's own levels:
+
+- every budget drops the individual brow hairs, which are about 15,000 triangles. The painted brow fill in the face texture remains.
+- Standard and below drop the eye shell and tear film.
+- Mobile and below also drop the eyelash cards and nail plates.
+- Tiny also drops the teeth and tongue.
+
+**Remove skin under opaque clothing** deletes body triangles that rays along the normal find covered by an opaque layer within 6 cm. A band two rings wide stays at hems, cuffs and necklines. The face and hands always keep their skin. Sheer, lace, alpha-tested and transparent layers hide nothing.
+
+The rest of the budget goes to the body, clothing and hair in fixed shares. Within the body, the face keeps the most density, then the hands. Expression motion, normals and UV seams steer the reduction, so lips and lids keep more edges. Skin weights, UVs, normals and expression shapes follow the remaining vertices, and the export reuses the original textures.
+
+### Anime face in game exports
+
+With **Anime face rig** on, **Game-ready GLB** shows a **Face** choice. **Anime face rig** (the default) replaces the MetaHuman head with the illustrated head you see in the viewport. **MetaHuman face** exports the realistic head with its 51 shapes, as other exports do.
+
+The illustrated head is built for a toon shader in your engine:
+
+- **Skin** is one flat colour, matched to the body. Its normals follow the smooth volumes the viewport lights, so nose and lips cast no stray shadows. The `Anime skin` material lists the viewport's lit and shadow tones in its extras (`toon.lit`, `toon.shade`) for a two-tone shader such as MToon.
+- **Eyes, lashes and brows** are thin unlit layers over the skin, with the iris baked into a small texture. **Mouth, nose and blush** are opaque layers lit like the skin, with the skin colour baked around them, so they show no edge in any viewer or engine. Nothing in the head is transparent. The neck blends from the body colour at the cut to the head.
+- **Expressions** use 12 ARKit names: `eyeBlinkLeft`, `eyeBlinkRight`, `eyeSquintLeft`, `eyeSquintRight`, `browInnerUp`, `browOuterUpLeft`, `browOuterUpRight`, `jawOpen`, `mouthSmileLeft`, `mouthSmileRight`, `mouthPucker` and `mouthFunnel`. Shapes add up. Lid skin closes over the iris, so a blink never squeezes it.
+- **Gaze** moves the texture of the `Anime left eye` and `Anime right eye` materials. `extras.ultrahuman.animeFace.gaze` lists the texture offset per unit of gaze. Drive it through the material offset or `KHR_texture_transform`.
+- **Outlines and painted shading** stay in Humanoit. Add them with your engine's toon shader.
+
+A triangle budget draws the line work with fewer samples and simplifies the head like any other part. It then seats the line work on the reduced head again, so no facet shows through. Eyewear moves onto the illustrated head as it does in the viewport.
+
+For **Hair**, **Automatic** switches to **Solid shell** when the fitted cards would not fit their share. The shell is the opaque game volume with baked strand streaks. It needs no alpha sorting and suits stylized characters. **Hair cards** keeps the cards, which thin out at small budgets.
+
+The file is named after the budget, for example `Name-game-mobile.glb`, and the status line reports the final count. If the parts cannot fit, nothing is written and the message lists each part's count. Choose a larger budget, a simpler outfit or the shell. Normal maps are not re-baked from the full mesh. Check silhouettes, fingers and expression shapes in the target engine. Viewport-only looks such as the Anime face rig are not exported. See the [stylization guide](../skills/humanoit-stylization/SKILL.md#review-in-the-requested-style).
 
 ## Settings and optional tools
 

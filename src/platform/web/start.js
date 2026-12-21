@@ -5,6 +5,7 @@ import {editorFrame,sections} from '../../app/frame.js'
 import {bodyGroups} from '../../epic/ranges.js'
 import {controlPack} from './pack-control.js'
 import {handles,workspaceLock} from './handles.js'
+import {claimWorkspace,handoverMessages,offerHandover,standbyParam} from './handover.js'
 import {setPackVersion} from '../host.js'
 import {digest} from './projects.js'
 import {missingCharacter} from '../../../services/character-catalog.mjs'
@@ -102,25 +103,51 @@ async function mount(present,sw){
 
 // Only a character workspace needs exclusive access. The project launcher
 // can list local files without starting the service or acquiring this lock.
-function activate(view){
+// Resolves 'taken' when another tab holds it and options ask not to wait.
+function hold(view,options){
   return new Promise((resolve,reject)=>{
-    navigator.locks.request(workspaceLock,{ifAvailable:true},async lock=>{
-      if(!lock)throw Error('Another Humanoit tab is using the editor. Close it and try again.')
-      const sw=await controlPack()
-      const present=await characterFiles(view.status)
-      if(!present)return resolve(false)
-      view.status('Loading character files…')
-      const release=await mount(present,sw)
-      window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()},{once:true})
-      const hidden=new Promise(done=>window.addEventListener('pagehide',done,{once:true}))
-      resolve(true)
-      try{await hidden}finally{release()}
+    navigator.locks.request(workspaceLock,options,async lock=>{
+      if(!lock)return resolve('taken')
+      const stop=offerHandover()
+      try{
+        const sw=await controlPack()
+        const present=await characterFiles(view.status)
+        if(!present)return resolve(false)
+        view.status('Loading character files…')
+        const release=await mount(present,sw)
+        window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()},{once:true})
+        const hidden=new Promise(done=>window.addEventListener('pagehide',done,{once:true}))
+        resolve(true)
+        try{await hidden}finally{release()}
+      }finally{stop()}
     }).catch(reject)
   })
 }
 
+async function activate(view){
+  const held=await hold(view,{ifAvailable:true})
+  if(held!=='taken')return held
+  // Ask the other tab to hand over. It agrees only without unsaved work.
+  view.status('Humanoit is open in another tab. Asking it to hand over…')
+  const answer=await claimWorkspace()
+  if(answer!=='yield')throw Error(handoverMessages[answer])
+  view.status('Opening the editor in this tab…')
+  try{return await hold(view,{signal:AbortSignal.timeout(10000)})}
+  catch(error){
+    if(error.name==='TimeoutError'||error.name==='AbortError')throw Error(handoverMessages.slow)
+    throw error
+  }
+}
+
 export async function openWebWorkspace(entry){
   const view=showFrame(entry)
+  // A tab that handed its workspace to another one waits for Use here.
+  const url=new URL(location.href)
+  if(url.searchParams.has(standbyParam)){
+    await view.wait(handoverMessages.standby,'Use here')
+    url.searchParams.delete(standbyParam)
+    history.replaceState(history.state,'',url.href)
+  }
   for(;;){
     try{
       if(!isSecureContext||!navigator.locks)

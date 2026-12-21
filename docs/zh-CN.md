@@ -11,7 +11,7 @@ npm ci
 npm start
 ```
 
-用桌面版 Chrome 或 Edge 打开[简体中文编辑器](http://localhost:5848/editor?lang=zh-CN)。启动命令会同时运行编辑器与 Humanoit Companion。若已有本地助手运行，改用 `npm run dev` 单独启动编辑器。点击**连接**，核对弹窗中的地址，确认是自己启动的编辑器后再点击 **Allow connection**。查看[角色资源及使用条款](packages.md)，按需下载。项目文件和本地资源由你保管。
+`npm start` 与 `npm run dev` 相同：同时运行编辑器与 Humanoit Companion，并在默认浏览器中打开编辑器。若 Companion 已在运行，命令会直接使用它。用桌面版 Chrome 或 Edge 打开[简体中文编辑器](http://localhost:5848/editor?lang=zh-CN)。`npm run dev:editor` 只启动编辑器。点击**连接**，核对弹窗中的地址，确认是自己启动的编辑器后再点击 **Allow connection**。查看[角色资源及使用条款](packages.md)，按需下载。项目文件和本地资源由你保管。
 
 ## 快速试用
 
