@@ -13,6 +13,7 @@ import {studioLook} from './fabric.js'
 import {createWire} from './wire.js'
 import {fitGate,readOptics} from './optics.js'
 import {qualityPipeline} from './quality-pipeline.js'
+import {viewportBudget} from './viewport-budget.js'
 
 // OrbitControls can move the target without emitting change until it has
 // travelled 1 mm. At eye distance that's several pixels in an on-demand view.
@@ -101,7 +102,8 @@ export async function createStage(host,body,{panOnDrag=false}={}){
   const figure=await createFigure(body),wire=createWire(body,figure.mesh)
   figure.surface.material.addEventListener('bodytexture',()=>render())
   const seat=studioSeat(body)
-  scene.add(figure.group,wire.lines,seat.group)
+  const lowPoly=viewportBudget(figure.group,body,()=>{renderer.shadowMap.needsUpdate=true;render()},wire.lines)
+  scene.add(figure.group,wire.lines,seat.group,lowPoly.overlay)
   let state,appearance,ready=false,reference=null,sequence=0
   let pipeline,pipelineDraft
   function previewPipeline(draft){
@@ -122,6 +124,7 @@ export async function createStage(host,body,{panOnDrag=false}={}){
   scene.onBeforeRender=(renderer,scene,camera)=>{
     quality.stats.tearSize=tearDetail(camera,quality.stats.height||renderer.domElement.height,orbit.getDistance())
     if(!quality.capture)detail.prepare(renderer,scene,camera)
+    if(!quality.capture)lowPoly.prepare(camera)
     if(scene.overrideMaterial)return
     const contactDetail=(pipeline?.look.realisticShading?.contactDetail??0)*.01
     const matte=pipeline?.look.realisticShading?.matteFloor?1:0
@@ -135,6 +138,7 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     quality.capture?.prepare(scene,figure,reference?.figure)
   }
   scene.onAfterRender=()=>{
+    lowPoly.restore()
     quality.capture?.restore()
     materials.restore()
   }
@@ -241,7 +245,11 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     try{
       if(preview&&!studioOnly){quality.cancel();preview()}
       else quality.draw(scene,lens,orbit,pipeline.look,studioOnly)
-    }finally{lens.userData.studioViewport=true}
+    }finally{
+      // WebGLRenderer skips scene.onAfterRender when a draw throws.
+      lowPoly.restore()
+      lens.userData.studioViewport=true
+    }
     for(const fn of onRender)fn()
   }
   function padding(){
@@ -349,6 +357,7 @@ export async function createStage(host,body,{panOnDrag=false}={}){
       // sliding a thigh band. Keep the moving shadow on the wearer live.
       figure.update(m,look,true)
       wire.update(look.shade==='wire',look.wireShading)
+      lowPoly.wire=look.shade==='wire'
       renderer.shadowMap.needsUpdate=true
       render()
       return
@@ -356,6 +365,7 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     quality.apply(look)
     figure.update(m,look)
     wire.update(look.shade==='wire',look.wireShading)
+    lowPoly.wire=look.shade==='wire'
     const mood=light.setMood(look.light,look)
     const diskScale=keyDiskScale(light.activeKey,look.keyDiameter)
     figure.surface.keyDisk.update(diskScale,light.activeKey)
@@ -407,14 +417,21 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     preview=draw
     if(cropGate)layoutGate()
   }
-  return {renderer,quality,setPreview,get camera(){return camera},setProjection,setLens,setOptics,padding,orbit,scene,frame,render,update,previewSurface,onRender,onUpdate,light,floor,figure,compare,clearComparison,
+  // Session choice: a tier id from rig/budget-tiers.js or 'full'.
+  function setTriangleBudget(choice){
+    if(lowPoly.choice===(choice??'full'))return
+    lowPoly.set(choice)
+    renderer.shadowMap.needsUpdate=true
+    render()
+  }
+  return {renderer,quality,setPreview,lowPoly,setTriangleBudget,get camera(){return camera},setProjection,setLens,setOptics,padding,orbit,scene,frame,render,update,previewSurface,onRender,onUpdate,light,floor,figure,compare,clearComparison,
     setCropDepth,get cropDepth(){return cropDepth},get cropGate(){return cropGate},
     get floors(){return reference?[floor.floor,reference.floor.floor]:[floor.floor]},
     get pipeline(){return pipeline},previewPipeline,
     get baseDistance(){return baseDistance},get model(){return state},get look(){return appearance},get reference(){return reference},
     dispose(){
       viewport?.classList.remove('camera-gate');host.style.removeProperty('--gate')
-      materials.dispose();seat.dispose();cancelAnimationFrame(orbitFrame);detail.dispose();quality.dispose();clearComparison();wire.dispose();observer.disconnect();orbit.dispose();figure.dispose();floor.destroy();light.dispose();renderer.dispose();renderer.domElement.remove()}}
+      materials.dispose();lowPoly.dispose();seat.dispose();cancelAnimationFrame(orbitFrame);detail.dispose();quality.dispose();clearComparison();wire.dispose();observer.disconnect();orbit.dispose();figure.dispose();floor.destroy();light.dispose();renderer.dispose();renderer.domElement.remove()}}
 }
 
 export function keepFrame(m){

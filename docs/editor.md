@@ -211,6 +211,20 @@ The export aims near the top of the range. It removes parts in about the same or
 
 The rest of the budget goes to the body, clothing and hair in fixed shares. Within the body, the face keeps the most density, then the hands. Expression motion, normals and UV seams steer the reduction, so lips and lids keep more edges. Skin weights, UVs, normals and expression shapes follow the remaining vertices, and the export reuses the original textures.
 
+### Previewing a triangle budget in the viewport
+
+The **Viewport triangles** menu in the bar below the viewport (the triangle icon) shows the character at one of the same budgets while you work. Its label shows the triangles drawn. Hover over it for the count before reduction and the range.
+
+The preview uses the export's shares, face and hand density and dropped parts. Sculpting, posing, cloth and expressions keep moving the reduced surface live. When clothing, hair or tears change the mesh, the viewport draws full detail for a moment and then reduces again. After a large edit, the reduction refines once the shape stops changing. **Wireframe** shows the reduced triangles.
+
+Only the viewport draw changes. Picking, sculpting, simulation, stills and every export keep the full mesh. The preview is close to the export, not identical to it:
+
+- skin under clothing is not removed.
+- the hair shell is not substituted.
+- the export first reduces the skeleton to a neutral A-pose rig.
+
+Check an exact count with **Export → Game-ready GLB**. The choice lasts for the session and is not saved with the project.
+
 ### Anime face in game exports
 
 With **Anime face rig** on, **Game-ready GLB** shows a **Face** choice. **Anime face rig** (the default) replaces the MetaHuman head with the illustrated head you see in the viewport. **MetaHuman face** exports the realistic head with its 51 shapes, as other exports do.

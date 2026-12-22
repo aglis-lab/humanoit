@@ -63,14 +63,21 @@ const handBone=/hand|thumb|index|middle|ring|pinky|little|metacarpal/i
 
 // Region of each vertex from its skin: 0 face, 1 hands, 2 everything else.
 export function skinRegions(geometry,bones){
-  const count=geometry.attributes.position.count,regions=new Uint8Array(count).fill(REST)
+  const count=geometry.attributes.position.count
   const {skinIndex,skinWeight}=geometry.attributes
-  if(!skinIndex||!skinWeight||!bones?.length)return regions
-  const kind=bones.map(b=>faceBone.test(b.name)?FACE:handBone.test(b.name)?HANDS:REST)
+  if(!skinIndex||!skinWeight||!bones?.length)return new Uint8Array(count).fill(REST)
+  return jointRegions(bones.map(b=>b.name),count,skinIndex.itemSize,
+    (i,j)=>skinIndex.getComponent(i,j),(i,j)=>skinWeight.getComponent(i,j))
+}
+// The same regions from packed influences, such as the live body's
+// skinIndices and skinWeights with four influences per vertex.
+export function jointRegions(names,count,size,joint,weight){
+  const regions=new Uint8Array(count).fill(REST)
+  const kind=names.map(n=>faceBone.test(n)?FACE:handBone.test(n)?HANDS:REST)
   for(let i=0;i<count;i++){
     let face=0,hands=0
-    for(let j=0;j<skinIndex.itemSize;j++){
-      const w=skinWeight.getComponent(i,j),k=kind[skinIndex.getComponent(i,j)]
+    for(let j=0;j<size;j++){
+      const w=weight(i,j),k=kind[joint(i,j)]
       if(k===FACE)face+=w
       else if(k===HANDS)hands+=w
     }
@@ -81,7 +88,7 @@ export function skinRegions(geometry,bones){
 
 // Normals, UVs and expression motion steer the order of collapses. Lips,
 // lids and brows move most in the expression shapes and keep their rings.
-function steering(geometry,positions){
+export function steering(geometry,positions){
   const count=positions.length/3,stride=6,attrs=new Float32Array(count*stride)
   const normal=geometry.attributes.normal,uv=geometry.attributes.uv
   for(let i=0;i<count;i++){
@@ -117,7 +124,7 @@ const withFixed=(lock,fixed)=>{
   for(let i=0;i<lock.length;i++)lock[i]|=fixed[i]
   return lock
 }
-function reducePart(part,target){
+export function reducePart(part,target){
   const {master,positions,steer,role,fixed}=part
   const options={...steer,prune:role==='hair'||role==='lashes',permissive:role==='body'||role==='garment'}
   if(target>=triangleCount(master.indices))return {indices:master.indices,groups:master.groups}
@@ -183,6 +190,32 @@ function occluders(garments,body){
   }))
 }
 
+// Reduce parts {role, uses, master, positions, steer, regions, fixed}
+// toward `target` triangles in all. Each result indexes the part's own
+// vertices, so a caller can draw it without rebuilding the geometry.
+export function fitParts(parts,target){
+  const roleTotals={}
+  for(const p of parts)roleTotals[p.role]=(roleTotals[p.role]??0)+triangleCount(p.master.indices)*p.uses
+  const items=parts.map(p=>{
+    const cap=triangleCount(p.master.indices)*p.uses
+    return {cap,floor:Math.min(cap,floors[p.role]*p.uses),weight:shares[p.role]*cap/(roleTotals[p.role]||1)}
+  })
+  let alloc=waterfill(items,target),results=[],total=0
+  for(let pass=0;pass<6;pass++){
+    results=parts.map((p,i)=>reducePart(p,Math.floor(alloc[i]/p.uses)))
+    const sizes=results.map((r,i)=>triangleCount(r.indices)*parts[i].uses)
+    total=sizes.reduce((a,b)=>a+b,0)
+    if(total<=target)break
+    // Shrink the parts that met their share to cover the ones that could not.
+    const elastic=sizes.map((s,i)=>s<=alloc[i]*1.02&&s>items[i].floor)
+    const flexible=sizes.reduce((sum,s,i)=>sum+(elastic[i]?s:0),0)
+    if(!flexible)break
+    const factor=Math.max(.05,(flexible-(total-target))/flexible)
+    alloc=alloc.map((a,i)=>elastic[i]?Math.max(items[i].floor,Math.floor(sizes[i]*factor)):sizes[i])
+  }
+  return {results,total}
+}
+
 // Fit the export scene into a triangle range. Only the temporary export
 // scene changes. Returns the report also stored in userData.ultrahuman.lod.
 export async function fitTriangleBudget(out,choice,{hiddenSkin=true,progress}={}){
@@ -239,25 +272,7 @@ export async function fitTriangleBudget(out,choice,{hiddenSkin=true,progress}={}
   }
   const max=budget.max,target=Math.max(1,Math.floor(max*.985))
   await progress?.('Fitting '+max.toLocaleString('en')+' triangles…')
-  const roleTotals={}
-  for(const p of parts)roleTotals[p.role]=(roleTotals[p.role]??0)+triangleCount(p.master.indices)*p.uses
-  const items=parts.map(p=>{
-    const cap=triangleCount(p.master.indices)*p.uses
-    return {cap,floor:Math.min(cap,floors[p.role]*p.uses),weight:shares[p.role]*cap/(roleTotals[p.role]||1)}
-  })
-  let alloc=waterfill(items,target),results=null,total=Infinity
-  for(let pass=0;pass<6;pass++){
-    results=parts.map((p,i)=>reducePart(p,Math.floor(alloc[i]/p.uses)))
-    const sizes=results.map((r,i)=>triangleCount(r.indices)*parts[i].uses)
-    total=sizes.reduce((a,b)=>a+b,0)
-    if(total<=target)break
-    // Shrink the parts that met their share to cover the ones that could not.
-    const elastic=sizes.map((s,i)=>s<=alloc[i]*1.02&&s>items[i].floor)
-    const flexible=sizes.reduce((sum,s,i)=>sum+(elastic[i]?s:0),0)
-    if(!flexible)break
-    const factor=Math.max(.05,(flexible-(total-target))/flexible)
-    alloc=alloc.map((a,i)=>elastic[i]?Math.max(items[i].floor,Math.floor(sizes[i]*factor)):sizes[i])
-  }
+  const {results,total}=fitParts(parts,target)
   if(total>max){
     const report=parts.map((p,i)=>p.name+' '+(triangleCount(results[i].indices)*p.uses).toLocaleString('en'))
       .join(', ')
