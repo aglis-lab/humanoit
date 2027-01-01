@@ -21,6 +21,9 @@ export function settings(cut='waves'){
 export const validLockGroupName=name=>typeof name==='string'&&name.length>0&&name.length<=64&&
   name.trim()===name&&!/[\x00-\x1f\x7f]/.test(name)
 
+// How a strand style was made: from a lock recipe, or grown from reference views.
+export const hairOrigins=['locks','views']
+
 // Check archives and saved projects before allocating buffers or replacing a working style.
 // These retired recipes only contain edits. Keep them in old projects
 // without trying to fit those strand IDs to another hairstyle.
@@ -33,6 +36,7 @@ export function validateGroom(g,hasWig,{project=false}={}){
   check(g&&typeof g.cut==='string'&&(knownCut(g.cut)||project&&retiredCut(g.cut)))
   check(g.strandOnly===undefined||typeof g.strandOnly==='boolean')
   if(g.strandOnly)check(g.cut==='custom'&&g.pending===false)
+  check(g.origin===undefined||g.strandOnly&&hairOrigins.includes(g.origin))
   for(const key of ['endHeight','edgeHeight','tipVariation'])if(g[key]!==undefined)
     check(g.strandOnly&&Number.isInteger(g[key])&&(key==='tipVariation'?num(g[key],0,15):num(g[key],500,1750)))
   const most=g.strandOnly?maxFibers:20000

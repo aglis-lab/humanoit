@@ -62,7 +62,7 @@ humanoit_load_views {
    Hair is traced strand by strand when it is combed or wavy. Short tight coils are detected and grown as small springs. The fade follows the skin showing through in the photos, and `humanoit_match_views` also fits the skull to the cropped outline. Force either with `"hair":{"curl":0}` or `1`. A beard or mustache that is darker than the skin is grown too, in the hair color, and is left out when the skin is fitted. Turn it off with `"hair":{"beard":false}`. It follows the head, so check open-mouth expressions. Long coils, braids, locs and updos are not reconstructed. Choose or model those separately.
 6. **Finish by hand.** `humanoit_groom_hair` edits length, volume, locks and `renderMode` (`"strands"` for full strand detail or `"hybrid"` for mesh cards with fewer fine strands on combed cuts). `streaks` sets how strongly the light and dark locks from the photo show. `scalpTint` darkens skin under the hair. `skinMapTone` controls the projected photo skin color and freckles.
 
-`overall` above 75 means a clear likeness, not a finished character. The score cannot see a crossed strand, a hard hairline or the wrong expression. Hair grown this way is marked research-only on export until its source images are cleared.
+`overall` above 75 means a clear likeness, not a finished character. The score cannot see a crossed strand, a hard hairline or the wrong expression. Hair grown this way has no research terms on export. Clear the rights to its source images before publishing.
 
 Needs the **Hair and skin masks** and **Face landmarks** packages in Settings → Integrations → Packages.
 

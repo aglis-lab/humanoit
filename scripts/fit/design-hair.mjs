@@ -22,5 +22,5 @@ report.note='Approximate lock envelopes before body contact. Missing rows cost 5
 await mkdir(dest,{mode:0o700})
 for(const [file,data] of Object.entries({'design.json':spec,'paths.locks.json':recipe,'report.json':report,'style.hair':archive}))
   await writeFile(join(dest,file),data===archive?data:JSON.stringify(data,null,2)+'\n',{mode:0o600,flag:'wx'})
-console.log('Saved style.hair in',dest,'under default strand-only research restrictions.',report.buildMs,'ms')
+console.log('Saved style.hair in',dest,report.buildMs,'ms')
 console.log('Front / profile estimated edge error in mm',report.front.after.meanMm??'unmeasured',report.profile.after.meanMm??'unmeasured')

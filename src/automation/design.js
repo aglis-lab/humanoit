@@ -1,7 +1,7 @@
 import {CommandError} from './errors.js'
-import {preference} from '../app/preferences.js'
 import {saveAsset} from '../app/storage.js'
 import {setHairStyle} from '../hair-studio/library.js'
+import {researchHair} from '../hair-studio/export-terms.js'
 import {authorHair} from '../hair-studio/author.js'
 import {designHair,finishDesign} from '../hair-studio/design/fit.js'
 import {encodeAsset} from '../hair-studio/import.js'
@@ -26,7 +26,6 @@ function verify(ctx,token,guard){
   if(!record||record.token!==token||record.s!==ctx.s||record.body!==ctx.body||record.key!==snapshot(ctx))
     throw new CommandError('Character or proposal changed. Inspect the current hair and propose again.')
   if(ctx.motion?.active||ctx.motion?.dynamic)throw new CommandError('Pause playback before fitting hair.')
-  if(preference('hideResearchHair'))throw new CommandError('Research-only hair is hidden. Use a cleared library style.')
   return record
 }
 export function cleanup(ctx){drafts.delete(ctx)}
@@ -52,7 +51,7 @@ export async function run(ctx,name,args,{guard}){
       throw new CommandError('Invalid lock recipe. Check omissions, unique names, group count, root positions and path spacing.')
     }
     return {proposal:remember(ctx,args.design),groups:plan.recipe.locks.map(l=>l.name),
-      front:plan.front,profile:plan.profile,curls:plan.curls,warnings:plan.warnings,researchOnly:true}
+      front:plan.front,profile:plan.profile,curls:plan.curls,warnings:plan.warnings,researchOnly:false}
   }
   if(name==='humanoit_apply_hair_design'){
     const {design}=verify(ctx,args.proposal,guard)
@@ -87,5 +86,5 @@ export async function run(ctx,name,args,{guard}){
     if(ctx.s.look.groom!==groom)throw new CommandError('Could not commit the guide edit.')
   }else throw new CommandError('Unknown hairstyle command.')
   return {revision:remember(ctx),groups:ctx.s.look.groom.lockGroups.map(g=>g.name),
-    researchOnly:true,visible:!!ctx.stage.figure.studio.root.visible}
+    researchOnly:researchHair(ctx.s.look.groom,ctx.stage.figure.studio.asset,ctx.s.attachments?.groom?.id),visible:!!ctx.stage.figure.studio.root.visible}
 }
