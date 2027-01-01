@@ -9,12 +9,12 @@ import {fractions} from './strand-spans.js'
 // Extra rows exist only in the draw call. The scissors, collision fields,
 // motion textures and saved assets all keep their original knot indices.
 const rowSize=40
-export const detailDefaults={...rootDefaults,strandDepth:65,strandChroma:0,tipFullness:0,rootFade:0}
+export const detailDefaults={...rootDefaults,strandDepth:65,strandChroma:0,tipFullness:0,rootFade:0,scalpTint:0,streaks:100}
 
 export function detailUniforms(){
   return {
     ...T.UniformsUtils.clone(T.UniformsLib.lights),
-    orderedSpans:{value:null},fiberPath:{value:null},fiberInfo:{value:null},fiberShape:{value:null},
+    orderedSpans:{value:null},fiberPath:{value:null},fiberInfo:{value:null},fiberShape:{value:null},fiberTone:{value:null},streaks:{value:1},
     extinction:{value:null},gridOrigin:{value:new T.Vector3()},gridScale:{value:1},
     rootLengths:{value:null},hasGuideWidths:{value:false},rootFeather:{value:.014},shadowDepth:{value:1},rootDye:{value:new T.Color()},
     chromaResponse:{value:new T.Vector2(0,1)},tipFullness:{value:0},rootFade:{value:0}
@@ -44,7 +44,7 @@ export function updateGuideFinish(u,groom,fine){
   if(changed)map.needsUpdate=true
 }
 
-export function detailGeometry({out,ids,widths,times,shade,inner},dye,wispStart,u){
+export function detailGeometry({out,ids,widths,times,shade,inner,tones},dye,wispStart,u){
   const count=ids.length,rows=Math.ceil(count/rowSize),size=rowSize*rows
   const paths=new Float32Array(size*N*4)
   const shape=widths||times?new Float32Array(size*N*2):null
@@ -76,6 +76,13 @@ export function detailGeometry({out,ids,widths,times,shade,inner},dye,wispStart,
   u.fiberPath.value=map(paths,rowSize*N)
   u.fiberInfo.value=map(info,rowSize)
   if(shape)u.fiberShape.value=map(shape,rowSize*N,T.RGFormat)
+  if(tones){
+    const data=new Uint8Array(size*N)
+    data.set(tones)
+    const tone=u.fiberTone.value=new T.DataTexture(data,rowSize*N,rows,T.RedFormat)
+    tone.unpackAlignment=1
+    tone.needsUpdate=true
+  }
   // Same length-weighted optical depth as Hybrid. Sample the rest field
   // along the studio light, so changing lights doesn't require a new bake.
   // Reserve the motion guard cells here. Adding them only after motion
@@ -102,7 +109,7 @@ export function detailGeometry({out,ids,widths,times,shade,inner},dye,wispStart,
 }
 
 export function releaseDetail(u){
-  for(const key of ['fiberPath','fiberInfo','fiberShape','extinction','rootLengths']){
+  for(const key of ['fiberPath','fiberInfo','fiberShape','fiberTone','extinction','rootLengths']){
     u[key].value?.dispose()
     u[key].value=null
   }
@@ -117,6 +124,10 @@ uniform sampler2D fiberPath,fiberInfo;
 #ifdef FIBER_SHAPE
 uniform sampler2D fiberShape;
 #endif
+#ifdef FIBER_TONE
+uniform sampler2D fiberTone;
+uniform float streaks;
+#endif
 uniform float gridScale,shadowDepth;
 uniform float rootFeather,tipFullness,rootFade;
 uniform vec2 chromaResponse;
@@ -125,7 +136,10 @@ vec4 strand;
 float guideStep;
 uint curveWord;
 bool spatialSpan;
-float accentWeight;
+float accentWeight,streak,photographed;
+// Hair lying on the skin, such as a beard. See facial() in curves.js.
+bool facial;
+float lies;
 vec3 correction(int id){
   if(offsetMode==2)id=int(texelFetch(slotMap,ivec2(id%1024,id/1024),0).r)-1;
   if(id<0)return vec3(0.);
@@ -171,10 +185,19 @@ void sampleFiber(out vec3 p,out vec3 axis,out float station,out float arc,out fl
   vec2 shape=vec2(station,1.);
   guideStep=1.;
   #endif
+  // Light and dark streaks measured in a reference photo.
+  streak=1.;photographed=0.;
+  #ifdef FIBER_TONE
+  streak=mix(texelFetch(fiberTone,at,0).r,texelFetch(fiberTone,at+ivec2(1,0),0).r,t)*255./128.;
+  // Ease off the brightest, or single hairs read as wire.
+  streak=pow(streak,streaks);streak=streak>1.6?1.6+(streak-1.6)/(1.+.35*(streak-1.6)):streak;
+  photographed=min(1.,streaks);
+  #endif
   // Stagger the last full-width point by lock, then by individual hair.
   // Use distance along the rest curve so trimming or uneven sampling
   // cannot give all the tips a matching horizontal fade.
   float total=max(.00001,abs(info.w)),remaining=total-arc;
+  facial=total<.014&&(a.y<1.595||a.y<1.65&&abs(a.x)>.06)&&a.z>.01;
   float group=fract(info.x*.381966+.43);
   float seed=fract(info.y*57.31);
   float soft=.12+.325*sqrt(group)+.07*(seed-.5);
@@ -182,14 +205,26 @@ void sampleFiber(out vec3 p,out vec3 axis,out float station,out float arc,out fl
   float taper=total*mix(soft,full,tipFullness);
   float radius=info.w<0.?(useTaper?1.52:.15):1.;
   radius*=mix(.74,1.26,fract(17.59*info.y));
+  // Stubble, a beard and a fade show single hairs, each about its real width.
+  if(photographed>0.)radius*=mix(a.z<-.02?.72:.46,1.,smoothstep(.009,.018,total));
   radius*=.05+.95*smoothstep(0.,taper,remaining);
-  fade=smoothstep(0.,min(.021,.082*total),remaining);
+  fade=smoothstep(0.,min(mix(.021,.006,photographed),.082*total),remaining);
   // Keep short hairs intact and soften the line where many follicles
   // emerge at the same height. This affects coverage only, never pigment.
-  if(rootFade>0.){
+  if(rootFade>0.&&!facial){
     float entry=min(.22*total,rootFade*(.83+.34*fract(info.y*13.17)));
     fade*=mix(.03,1.,smoothstep(0.,entry,arc));
   }
+  // A photographed crop already lies on the neck and beside the ears, where the
+  // scalp field is only a rough column. See napeHold() in curves.js.
+  float nape=total<.04?(1.-smoothstep(1.575,1.6,a.y))*(1.-smoothstep(-.015,-.005,a.z)):0.;
+  float side=total<.014?(1.-smoothstep(1.645,1.67,a.y))*smoothstep(.05,.06,abs(a.x)):0.;
+  #ifdef STRAND_CORE
+  // Skin should show between sparse short hairs. One soft draw is enough.
+  fade*=smoothstep(.009,.018,total);
+  #endif
+  lies=facial?1.:photographed>0.?max(nape,side):0.;
+  facial=lies>.5;
   strand=vec4(info.x,shape.x,(gl_VertexID%2==0?-1.:1.)*shape.y*radius,info.y);
   accentWeight=info.z;
   if(offsetMode==1||offsetMode==2){
@@ -273,8 +308,19 @@ vec3 shadeFiber(vec3 rest,vec3 T,vec3 n,vec3 l,vec3 v,float t,float arc){
   float wrap=clamp(.49+.61*dot(n,l),.02,1.);
   float outer=clamp(dot(n,v),0.,1.);
   float root=1.-finish.z*.48*(1.-smoothstep(0.,.034,arc));
+  // Locks brighter than the hair around them are shining, not dyed. Their extra
+  // light keeps its strength and loses most of the hair color.
   vec3 pigment=color*root*strand.w*(1.+.16*finish.w*smoothstep(.42,1.,t));
+  // The key light adds its own highlight, so photographed shine steps back there.
+  float shine=max(0.,streak-1.)*(1.-.4*reach);
+  // Dark locks are deep brown to black in a photo, not a saturated red.
+  float dim=photographed*(1.-min(streak,1.));
+  pigment=mix(pigment,vec3(dot(pigment,vec3(.2126,.7152,.0722)))*vec3(1.12,.98,.9),.42*dim);
+  pigment=pigment*min(streak,1.)+shine*mix(vec3(dot(pigment,vec3(.2126,.7152,.0722)))*vec3(1.09,.968,.99),pigment,.08);
+  // Light passed between strands picks up their color again. The streaks
+  // already hold that shift, so repeating it would leave orange bands.
   vec3 pale=sqrt(pigment);
+  pale=mix(pale,vec3(dot(pale,vec3(.2126,.7152,.0722))),.75*photographed);
   vec3 other=vec3(0.);
   #if NUM_DIR_LIGHTS > 1
   other+=.116*directionalLights[1].color*secondary(directionalLights[1].direction,T,n,v,pigment,finish.y,sky*sky);
@@ -293,13 +339,25 @@ vec3 shadeFiber(vec3 rest,vec3 T,vec3 n,vec3 l,vec3 v,float t,float arc){
   vec3 environment=pigment*(.036+.176*sky*sky);
   vec3 body=pigment*(.98*wrap*cl*reach);
   vec3 bounce=pigment*pale*broad*(.26+.61*soft);
-  vec3 reflectance=vec3(.235*lobes.x)*(.28+.72*front);
+  // Gloss gathers on the locks a photo shows shining and leaves the rest matte.
+  float polish=mix(1.,.55+.9*smoothstep(.8,1.7,streak),photographed);
+  vec3 reflectance=vec3(.235*polish*lobes.x)*(.28+.72*front);
   vec3 through=pale*transmit*lobes.y*1.16;
   vec3 internal=pigment*(.26+.74*front)*lobes.z*.51;
+  through*=1.-.4*photographed;
   vec3 gloss=cl*reach*(through+finish.y*(internal+reflectance));
   float source=dot(T,normalize(v+vec3(.3,.53,.31)));
   vec3 fill=vec3(.13,.134,.143)*finish.y*sky*exp2(-15.*source*source)*(.21+.79*outer);
-  vec3 rgb=mainPower*(body+bounce+gloss)+domePower*(environment+fill)+other;
+  // Shine sits on the same locks as the pigment. Unvaried, it would lay an
+  // even veil over the streaks and turn them to satin.
+  // Bright locks are already paler, so cap the gain or their shine turns pink.
+  float sheen=mix(1.,min(streak,1.15),.8);
+  vec3 rgb=mainPower*(body+bounce+gloss*sheen)+domePower*(environment+fill*sheen)+other;
+  // The brightest locks in a photo are mostly reflected light and lose their
+  // dye color. Judge by the pigment, so pale hair keeps its own.
+  float lit=dot(rgb,vec3(.2126,.7152,.0722));
+  float glare=photographed*smoothstep(.28,.75,lit/(dot(color,vec3(.2126,.7152,.0722))+.004));
+  rgb=mix(rgb,lit*vec3(1.12,.965,.93),.4*glare)*(1.-.24*glare);
   // Optional dye response. Under the same lighting, dark sections absorb
   // more color and highlights approach neutral. Grade before exposure so
   // changing camera brightness alone cannot shift the dye. Limit the gain

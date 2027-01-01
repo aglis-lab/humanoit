@@ -5,7 +5,39 @@ import {referenceBoard} from './reference-board.js'
 import {activePipeline} from '../studio/preview-pipelines.js'
 import {previewStyle,previewStyles} from './preview-styles.js'
 import {changePreviewMode,pipelineDialog} from './pipeline-dialog.js'
+import {triangleBudgets} from '../rig/budget-tiers.js'
 import {$,attr,button,choose,div,icon,pressed,select,span,tool} from './ui.js'
+
+const thousands=v=>v>=1000?(v/1000).toFixed(v>=10000?0:1).replace(/\.0$/,'')+'K':String(v)
+const budgetChoices={full:'Full detail',...Object.fromEntries(Object.values(triangleBudgets)
+  .map(t=>[t.id,t.label+' · '+thousands(t.min)+'–'+thousands(t.max)]))}
+
+// A session choice that outlives a new stage. Exports keep their own.
+function trianglePicker(ctx){
+  const pick=id=>{ctx.viewportTriangles=id;ctx.stage?.setTriangleBudget(id);update()}
+  const picker=select('Viewport triangles',budgetChoices,'full',pick,'flat')
+  const field=$('select',picker),label=span('lod-label','Full')
+  const root=div('cam-selector lod-selector',icon('Triangle',14),label,icon('ChevronDown',13),picker)
+  function update(){
+    const stage=ctx.stage,id=ctx.viewportTriangles??'full'
+    if(stage&&stage.lowPoly.choice!==id)stage.setTriangleBudget(id)
+    if(field.value!==id)field.value=id
+    const s=stage?.lowPoly.stats,n=v=>v.toLocaleString('en')
+    const tier=triangleBudgets[id]
+    let text='Full',tip='Viewport triangles · Full detail'
+    if(tier&&s){
+      text=s.pending&&!s.after?'…':thousands(s.after)
+      tip='Viewport triangles · '+tier.label+' · '+n(s.after)+' of '+n(s.before)+' · Budget '+n(tier.min)+'–'+n(tier.max)
+      if(s.pending)tip+=' · Updating…'
+      if(s.after&&!s.inRange)tip+=' · Over budget'
+    }
+    if(label.textContent!==text)label.textContent=text
+    root.classList.toggle('active',!!tier)
+    root.classList.toggle('over',!!(tier&&s?.after&&!s.inRange))
+    if(root.title!==tip)root.title=tip
+  }
+  return {root,update}
+}
 
 /**
  * A mode owns its camera and contributes controls to the shared viewport.
@@ -104,6 +136,7 @@ export function previewToolbar(ctx,stage,viewport,host,rack){
   const compact=select('Preview mode',previewStyles,style(),changeStyle,'material-select')
   const picker=$('select',compact)
   mat.append(compact)
+  const triangles=trianglePicker(ctx)
   const toggle=attr(button('References',references.openOrClose,'Image','ref-toggle'),{'aria-label':'References'})
   const dynamic=attr(button('Dynamic',event=>{
     if(event.shiftKey)ctx.motion.startRoutine(ctx.motion.dynamic?ctx.motion.time:0,{rebuild:true})
@@ -111,7 +144,7 @@ export function previewToolbar(ctx,stage,viewport,host,rack){
     else ctx.motion.startRoutine()
   },'Activity','dynamic-toggle'),{'aria-label':'Dynamic'})
   const actions=div('floating preview-actions')
-  const bar=div('stage-bottom pg-scene-foot',div('floating zoom',minus,readout,plus),finder.toggle,mat,settings,dynamic,toggle,actions)
+  const bar=div('stage-bottom pg-scene-foot',div('floating zoom',minus,readout,plus),finder.toggle,mat,settings,triangles.root,dynamic,toggle,actions)
   stage.append(bar)
   let mounted
   function mount(){
@@ -131,6 +164,7 @@ export function previewToolbar(ctx,stage,viewport,host,rack){
   function update(){
     const view=current()
     view.update?.()
+    triangles.update()
     const hidden=ctx.tab!=='Body'||ctx.s.engine!=='epic'||!!ctx.comparing||references.active
     if(dynamic.hidden!==hidden)dynamic.hidden=hidden
     pressed(dynamic,ctx.motion.dynamic)

@@ -26,6 +26,13 @@ server.registerResource('hair','humanoit://hair',{mimeType:'text/markdown'},asyn
 server.registerResource('guide','humanoit://guide',{mimeType:'text/markdown'},async uri=>({
   contents:[{uri:uri.href,mimeType:'text/markdown',text:guide}]
 }))
+const quickstart=()=>readFile(new URL('./QUICKSTART.md',import.meta.url),'utf8')
+server.registerResource('quickstart','humanoit://quickstart',{mimeType:'text/markdown'},async uri=>({
+  contents:[{uri:uri.href,mimeType:'text/markdown',text:await quickstart()}]
+}))
+server.registerPrompt('match-photo',{description:'Match the character to reference photos with local tools'},async()=>({
+  messages:[{role:'user',content:{type:'text',text:await quickstart()}}]
+}))
 // Use the guides shipped with this editor, including in an offline Companion.
 for(const [name,path] of Object.entries({
   clothing:'humanoit-clothing/SKILL.md','clothing-materials':'humanoit-clothing/references/materials.md',

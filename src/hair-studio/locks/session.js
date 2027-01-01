@@ -14,7 +14,7 @@ export function lockInput(base,style,fibers){
     if(sourceLocks)sourceLocks[i]=base.renderLockId[keys[i]]
     if(wisps)wisps[i]=ids[i]>=base.wispStart?1:0
   }
-  return {out,ids,keys,inner,sourceLocks,wisps,holds:style.holds,zones:style.zones,cut:base.cut}
+  return {out,ids,keys,inner,sourceLocks,wisps,holds:style.holds,zones:style.zones,cut:base.cut,tones:fibers.tones}
 }
 
 // One session per viewport. The previous valid result stays visible during

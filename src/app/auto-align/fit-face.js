@@ -82,7 +82,9 @@ export async function fitFace(ctx,state,views,scope,progress){
     const end=params.length
     return x=>x.slice(start,end)
   })
-  const controls={...base,params,iterations:7,refresh:3,penalty:.003,probe:4,change:x=>{
+  const baseOffsets=Float64Array.from({length:params.length},(_,i)=>i<base.params.length?(base.base?.[i]??0):0)
+  const priorWeights=Float64Array.from({length:params.length},(_,i)=>i<base.params.length?(base.weights?.[i]??1):.15)
+  const controls={...base,params,base:baseOffsets,weights:priorWeights,iterations:7,refresh:3,penalty:.026,probe:4,change:x=>{
     const s=base.change(x.slice(0,base.params.length))
     if(tilt&&x[pitchIndex]){
       const head=[...(state.angles.head??[0,0,0])]

@@ -1,4 +1,4 @@
-import {N,stride} from '../curves.js'
+import {N,maxFibers,stride} from '../curves.js'
 import {simulate,dt} from '../dynamics.js'
 
 // Geometry is in metres. Include the bends between root, middle and tip so
@@ -216,7 +216,7 @@ function append(map,key,value){
 export function groupTracks(input,target){
   const {out,ids,holds,zones,keys,sourceLocks,inner}=input
   const n=ids.length
-  if(n>20000||out.length!==n*stride||keys.length!==n||
+  if(n>maxFibers||out.length!==n*stride||keys.length!==n||
     (sourceLocks&&sourceLocks.length!==n)||(inner&&inner.length!==n))throw Error('Invalid lock inputs')
   const order=Array.from({length:n},(_,i)=>i).sort((a,b)=>keys[a]-keys[b]||a-b)
   const data=new Float32Array(n*shapeSize),rows=new Array(n)

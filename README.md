@@ -48,10 +48,10 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:5848/editor](http://localhost:5848/editor). The first setup downloads up to about **186 MB** of editor files, plus the installer and any missing tools. No AI account is required.
+This one command starts Companion, builds the editor and opens [localhost:5848/editor](http://localhost:5848/editor) in your default browser. Use Chrome or Edge. Leave the terminal open and press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop. If Companion is already running, the command uses it. Add `-- --no-open` to skip the browser, or run `npm run dev:editor` for the editor alone. The first setup downloads up to about **186 MB** of editor files, plus any missing tools. No AI account is required.
 
-1. **Start Companion.** Review **Show command**, copy the Terminal or PowerShell command and run it in a second terminal. Leave it open. If Companion is already running, go straight to **Connect**.
-2. **Connect and download.** Verify the editor address in the approval window, choose **Allow connection**, review the listed packages and terms, then choose **Download**.
+1. **Connect.** In the editor choose **Connect**.
+2. **Approve and download.** Verify the editor address in the approval window, choose **Allow connection**, review the listed packages and terms, then choose **Download**.
 3. Choose your Projects folder from **Open** or **Save As**. With **Remember this connection** enabled, Humanoit reconnects until you choose **Disconnect** in **Settings → Integrations → Companion**. If Companion stops, use the same command to start the installed copy.
 
 [First launch and troubleshooting](docs/editor.md#first-launch) · [System requirements](docs/packages.md#what-a-new-computer-still-needs) · [What runs locally](docs/companion.md#what-runs-where)

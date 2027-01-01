@@ -238,7 +238,7 @@ export function strands(base,styled,s,field,fibers=children(base,styled,s),conta
   // The hair is one batch. Keep depth testing against skin and clothes, but
   // let neighboring fibers contribute fractional coverage to the same pixel.
   const material=new T.ShaderMaterial({side:T.DoubleSide,uniforms,lights:fine,
-    defines:{SHARED_RIBBON:shared,FINE_STRANDS:fine,FIBER_SHAPE:!!(fibers.widths||fibers.times)},
+    defines:{SHARED_RIBBON:shared,FINE_STRANDS:fine,FIBER_SHAPE:!!(fibers.widths||fibers.times),FIBER_TONE:!!fibers.tones},
     transparent:true,depthWrite:false,forceSinglePass:true,
     vertexShader:`
       #ifndef FINE_STRANDS
@@ -344,7 +344,7 @@ export function strands(base,styled,s,field,fibers=children(base,styled,s),conta
           #endif
         }
         #ifdef FINE_STRANDS
-        if(offsetMode==0&&station>0.)p=drape(p);
+        if(offsetMode==0&&station>0.&&!facial)p=drape(p);
         #else
         if(offsetMode==1||offsetMode==2){
           int id=sampleId;
@@ -354,7 +354,12 @@ export function strands(base,styled,s,field,fibers=children(base,styled,s),conta
         float station=float(j);
         float t=station/23.;
         #endif
-        vec4 mv=modelViewMatrix*vec4(outsideSkin(p,station),1.);
+        #ifdef FINE_STRANDS
+        if(lies<1.)p=mix(outsideSkin(p,station),p,lies);
+        #else
+        p=outsideSkin(p,station);
+        #endif
+        vec4 mv=modelViewMatrix*vec4(p,1.);
         vec3 T=normalize(mat3(modelViewMatrix)*(axis+d)+vec3(1.e-8));
         vec3 V=isOrthographic?vec3(0.,0.,1.):normalize(-mv.xyz);
         vec3 lateral=normalize(cross(T,V)+vec3(1.e-8));
@@ -434,6 +439,9 @@ export function strands(base,styled,s,field,fibers=children(base,styled,s),conta
         float coverage=clamp(min(2.*r,r+.72-abs(hair.x))/1.44,0.,1.);
         #endif
         gl_FragColor=vec4(fiberColor.rgb,coverage*fiberColor.a);
+        #ifdef STRAND_CORE
+        if(gl_FragColor.a<STRAND_CORE)discard;
+        #endif
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`})
@@ -447,6 +455,32 @@ export function strands(base,styled,s,field,fibers=children(base,styled,s),conta
   mesh.name='Hair Studio fibers'
   mesh.frustumCulled=false
   mesh.renderOrder=3
+  // Sorting whole spans leaves a strand chopped into dashes wherever a neighbor
+  // crosses its depth. Photo hair draws its solid strand cores once more with a
+  // depth test, so the strand in front stays in front along its whole length.
+  // The first draw stays underneath, or gaps would show the background.
+  let core
+  if(fibers.tones){
+    const solid=material.clone()
+    solid.uniforms=uniforms
+    solid.defines={...material.defines,STRAND_CORE:'.2'}
+    solid.depthWrite=true
+    core=new T.Mesh(mesh.geometry,solid)
+    core.name='Hair Studio strand cores'
+    core.raycast=()=>{}
+    core.frustumCulled=false
+    core.renderOrder=3.01
+    core.onBeforeRender=(renderer,scene,camera)=>{
+      mesh.onBeforeRender(renderer,scene,camera)
+      // A turning head hides the difference. Spend the time on frame rate.
+      if(camera.userData?.dragging&&culled===undefined&&mesh.geometry.isInstancedBufferGeometry){
+        culled=mesh.geometry.instanceCount
+        mesh.geometry.instanceCount=0
+      }
+    }
+    core.onAfterRender=()=>mesh.onAfterRender()
+    mesh.add(core)
+  }
   let direction=sortDepth||fine?new T.Vector3(0,0,1):null
   const centre=new T.Vector3(),axis=new T.Vector3(),orientation=new T.Matrix4()
   let playback=false,wide=false,motionVersion
@@ -551,6 +585,7 @@ export function strands(base,styled,s,field,fibers=children(base,styled,s),conta
   function resume(){
     if(order)return false
     mesh.geometry=geometry()
+    if(core)core.geometry=mesh.geometry
     order=makeOrder()
     initializeOrder()
     return true
@@ -664,6 +699,11 @@ export function strands(base,styled,s,field,fibers=children(base,styled,s),conta
       material.defines.FINE_STRANDS=fine
       material.defines.SHARED_RIBBON=shared
       material.needsUpdate=true
+      if(core){
+        core.material.lights=fine
+        Object.assign(core.material.defines,{FINE_STRANDS:fine,SHARED_RIBBON:shared})
+        core.material.needsUpdate=true
+      }
       mesh.raycast=canShare||fine?()=>{}:T.Mesh.prototype.raycast
       if(visible)resume()
     }
@@ -674,6 +714,7 @@ export function strands(base,styled,s,field,fibers=children(base,styled,s),conta
     uniforms.shadowDepth.value=(opt.strandDepth??detailDefaults.strandDepth)*.01
     uniforms.tipFullness.value=(opt.tipFullness??detailDefaults.tipFullness)*.01
     uniforms.rootFade.value=(opt.rootFade??detailDefaults.rootFade)*.001
+    uniforms.streaks.value=(opt.streaks??detailDefaults.streaks)*.01
     uniforms.chromaResponse.value.set(clay?0:(opt.strandChroma??detailDefaults.strandChroma)*.01,2**-(look.exposure||0))
     updateAccent(opt)
     keyVector(uniforms.sun.value,look)
@@ -690,6 +731,6 @@ export function strands(base,styled,s,field,fibers=children(base,styled,s),conta
     get suspended(){return !order},dispose(){
     useContact()
     volume.dispose();emptySlots.dispose();emptyOffsets.dispose()
-    mesh.removeFromParent();guides.removeFromParent();motion.dispose();skin.dispose();material.dispose();suspend();lineGeom.dispose();lineMat.dispose()
+    mesh.removeFromParent();guides.removeFromParent();motion.dispose();skin.dispose();material.dispose();core?.material.dispose();suspend();lineGeom.dispose();lineMat.dispose()
   }}
 }

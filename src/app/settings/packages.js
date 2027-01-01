@@ -50,8 +50,8 @@ export function packagesPage(){
         if(id==='textiles'&&missing?.length)
           return h('li','',h('details','',h('summary','',item.title+' · Optional'),
             info(item.use+' Place the nine verified PNGs in Addons/textiles under your private pack. The clothes also work without them.')))
-        return row(item.title,missing&&missing.length===0,['skin','athletic','momentum','stockings'].includes(id)?'Optional':'Missing')
-      }),...Object.entries(models).map(([id,item])=>row(item.title,data?.installed?.includes(id))))
+        return row(item.title,missing&&missing.length===0,['skin','athletic','momentum','stockings','lowerLeg'].includes(id)?'Optional':'Missing')
+      }),...Object.entries(models).map(([id,item])=>row(item.title,data?.installed?.includes(id),id==='segment'?'Optional':'Missing')))
       if(!web||currentCompanion()?.connected){
         if(web&&!currentCompanion().enabled('hair'))await currentCompanion().checkNative(signal,['hair'])
         await hair.load()

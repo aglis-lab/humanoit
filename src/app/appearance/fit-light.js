@@ -4,7 +4,7 @@ import {moods,defaultKeyElevation} from '../../studio/rig-light.js'
 import {projection} from './projection.js'
 import {lightTarget,searchLight} from './photometry.js'
 
-export async function fitLight(ctx,state,pair,data,progress,lightingOnly=false){
+export async function fitLight(ctx,state,pair,data,progress,lightingOnly=false,allowed){
   if(state.look.shade!=='studio')throw Error('Choose Studio shading to fit light and curvature.')
   const item=pair.item()
   if(Math.abs(item.camera?.yaw||0)>14)throw Error('Use a front portrait with both cheeks visible.')
@@ -22,7 +22,7 @@ export async function fitLight(ctx,state,pair,data,progress,lightingOnly=false){
   const sampler=await createPortraitSampler(ctx,state,data)
   try{
     const read=async s=>target.score(await sampler.render(s,{hideHair:true}))
-    const rigs=lightingOnly?Object.entries(moods).map(([light,mood])=>({
+    const rigs=lightingOnly?Object.entries(moods).filter(([light])=>!allowed||allowed.includes(light)).map(([light,mood])=>({
       light,lightAngle:0,keyElevation:mood.elevation??defaultKeyElevation,
       keyPower:100,ambientPower:100,fillPower:100,edgePower:100,keyShadow:76
     })):[]

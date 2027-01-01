@@ -71,6 +71,7 @@ const groups={
     ['skinCavity','Cavity depth',50,'Contrast in natural folds and crevices.']
   ],
   'Photo detail':[
+    ['skinMapTone','Photo skin color',0,'Color of the photographed skin, with its lighting removed.'],
     ['skinMapDepth','Photo freckles',0,'Strength of the pigment pattern extracted from the front reference.',0,160],
     ['skinMapRed','Photo color variation',0,'Subtle red and gold shifts from the reference, independent of shading.',0,150],
     ['skinMapSheen','Photo sheen',0,'Let small glints in the photo vary local oil and roughness under moving lights.'],

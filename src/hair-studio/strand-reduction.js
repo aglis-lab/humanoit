@@ -217,7 +217,7 @@ export function reduceStrands(samples,weights,budget,{threshold=.047,guard=0,bia
 export function portraitSpans(input,direction,scale=1){
   const axes=viewAxes(direction),samples=projectStrands(input,axes)
   const weights=visibility(samples,input.body,axes,1.3/Math.sqrt(scale))
-  const portrait=reduceStrands(samples,weights,spanBudget(scale,false))
+  const portrait=reduceStrands(samples,weights,spanBudget(scale,false,input.choices.length/N))
   return {samples,weights,portrait,scale}
 }
 
@@ -229,5 +229,5 @@ export function includeView(input,weights,axes,delta,scale=1){
 }
 
 export function movingSpans({samples,weights,scale=1}){
-  return reduceStrands(samples,weights,spanBudget(scale,true),{threshold:.063,bias:.83})
+  return reduceStrands(samples,weights,spanBudget(scale,true,samples.starts.length-1),{threshold:.063,bias:.83})
 }

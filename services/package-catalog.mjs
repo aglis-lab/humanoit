@@ -16,6 +16,8 @@ export const groups={
     use:'Legacy body rig and studio shading. Repack the v1.2.2 rig locally.'},
   anatomy:{title:'Facial anatomy',publisher:'BodyParts3D',license:'CC BY 4.0',terms:'./licenses/BodyParts3D.txt',
     use:'Skull geometry for tissue simulation. Run the atlas converter locally.'},
+  lowerLeg:{title:'Lower leg anatomy',publisher:'BodyParts3D',license:'CC BY 4.0',terms:'./licenses/BodyParts3D.txt',
+    use:'Optional calf, shin and ankle atlas for the Calf inspector in Feet.'},
   textiles:{title:'After Hours textile detail',publisher:'Humanoit · private authoring',revision:'after-hours-textiles-v1',
     license:'Local use only · distribution pending review',terms:'https://ai.google.dev/gemini-api/terms',
     source:'Local material swatches generated with Google Nano Banana from user-supplied references',
@@ -46,7 +48,10 @@ export const models={
     sha256:'64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff'},
   pose:{title:'Body landmarks',use:'Match a pose and silhouette to a reference photo.',bytes:9398198,
     url:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
-    sha256:'5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1'}
+    sha256:'5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1'},
+  segment:{title:'Hair and skin masks',use:'Separate hair, skin and clothing in reference photos.',bytes:16371837,
+    url:'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite',
+    sha256:'c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0'}
 }
 for(const [id,file] of Object.entries(models))Object.freeze(Object.assign(file,{
   publisher:'Google MediaPipe',license:'Apache 2.0',terms:'./licenses/MediaPipe.txt',
@@ -54,6 +59,8 @@ for(const [id,file] of Object.entries(models))Object.freeze(Object.assign(file,{
 }))
 Object.freeze(models)
 export const conversions={
+  lowerLeg:{...groups.lowerLeg,bytes:1606542,key:'Addons/anatomy/lower-leg.bin',path:'lower-leg.bin',
+    url:anatomyArchive.url},
   anatomy:{...groups.anatomy,bytes:2797236,key:'Addons/anatomy/atlas.json',path:'atlas.json',
     url:anatomyArchive.url,
     use:'Download selected skull surfaces and simplify them locally for tissue simulation.'}
@@ -74,6 +81,8 @@ export const packageRoutes=new Map([
 // Older Companions reject unknown routes before CORS. Probing one would
 // look like a network failure and disconnect the entire editor session.
 export function supportsPackageRoute(path,service){
+  if(path===modelRoute('lowerLeg')||path===fileRoute(conversions.lowerLeg.key))return service?.lowerLeg===true
+  if(path===modelRoute('segment'))return service?.segment===true
   if(path===libraryRoute||path===libraryStatusRoute)return service?.library===libraryProtocol
   return packageRoutes.has(path)
 }

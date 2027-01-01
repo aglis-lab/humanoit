@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {humanoitPaths} from './humanoit-home.mjs'
 import {unzipSync} from 'fflate'
 
-import {validateGlb,validAsset,valid,validate,thumbnail,limit,extensions,problem,conflict} from '../src/platform/project-file.js'
+import {validateGlb,validAsset,validImage,imageLimit,imageType,valid,validate,thumbnail,limit,extensions,problem,conflict} from '../src/platform/project-file.js'
 import {hairstylesFolder,validHairstyle,hairstylePreview,hairstyleRows,hairstyleLimit,checkHairstyle,
   hairstyleBytes,hairstyleChanged} from '../src/platform/hairstyles.js'
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
@@ -153,12 +153,15 @@ export function projectMiddleware(dir=humanoitPaths().projects){
       const exporting=req.method==='POST'&&file?.endsWith('.glb')&&validAsset(file)
       const mesh=req.method==='GET'&&!preview&&url.searchParams.get('mesh')==='1'
       if(mesh&&!validAsset(file))throw problem(400,'Choose an OBJ or GLB filename.')
-      if(!mesh&&!listing&&!exporting&&!valid(file))throw problem(400,'Choose a valid project filename.')
+      const picture=req.method==='GET'&&!preview&&!mesh&&url.searchParams.get('image')==='1'
+      if(picture&&!validImage(file))throw problem(400,'Choose a PNG, JPEG or WebP filename.')
+      if(!mesh&&!picture&&!listing&&!exporting&&!valid(file))throw problem(400,'Choose a valid project filename.')
       await mkdir(dir,{recursive:true,mode:0o700})
       if(!(await lstat(dir)).isDirectory())throw problem(403,'Use a local Projects directory.')
       if(listing)return json({projects:await list(dir)})
       if(req.method==='GET'){
         const {row,bytes}=await inspect(dir,file,true)
+        if(picture&&(bytes.length>imageLimit||!imageType(bytes)))throw problem(415,'Choose a PNG, JPEG or WebP image under 32 MB.')
         res.setHeader('X-Project-Version',row.version)
         res.setHeader('X-Project-Updated',String(row.updated))
         if(preview){

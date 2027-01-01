@@ -8,6 +8,7 @@ import {exportGeometry,bakeOutfit} from './bake.js'
 import {readyGarmentMaps} from '../clothing/shader.js'
 import {withTearPixels} from '../clothing/tear-render.js'
 import {epicExportNotice} from '../epic/export-terms.js'
+import {animeFaceParts,headCut,applyHeadCut,ringColor,followJoint} from '../portrait/anime-export.js'
 import {garmentBinder,importBinder,garmentCoverage,garmentMaterials,garmentOwner,garmentName,compactGarment,refineExportSurface} from '../clothing/export.js'
 
 // Transform each world-space bind into a local transform without assuming
@@ -48,11 +49,81 @@ export function skinSurface(g,b,m){
   g.setAttribute('skinIndex',new T.BufferAttribute(skinIndices,4))
   g.setAttribute('skinWeight',new T.BufferAttribute(skinWeights,4))
 }
-function prepare(stage,...args){
-  const collect=()=>prepareSource(stage,...args)
-  return stage.figure.withSourcePortrait?stage.figure.withSourcePortrait(collect):collect()
+function prepare(stage,title,resolution,rigged,assembly,shapes,items,face=null){
+  const figure=stage.figure
+  // A rigged export can keep the illustrated head instead of the source.
+  if(face&&rigged&&figure.animeFaceActive&&figure.withAnimePortrait)
+    return figure.withAnimePortrait(anime=>prepareSource(stage,title,resolution,rigged,assembly,shapes,items,anime&&{...anime,...face}))
+  const collect=()=>prepareSource(stage,title,resolution,rigged,assembly,shapes,items)
+  return figure.withSourcePortrait?figure.withSourcePortrait(collect):collect()
 }
-function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[]){
+// The temporary hints the triangle budget reads are not part of the file.
+function clearExportHints(out){
+  out.traverse(obj=>{
+    delete obj.userData.ultrahumanSeat
+    delete obj.userData.ultrahumanAnime
+    if(obj.geometry)delete obj.geometry.userData.ultrahumanLock
+  })
+}
+// Bake subtle upper-lid ambient shadow and wet corneal clearcoat onto the
+// exported eye map, since standard glTF viewers strip onBeforeCompile optics.
+function portableEye(mat){
+  const img=mat?.map?.image
+  if(!img?.data||!img.width||!img.height)return null
+  const w=img.width,h=img.height,src=img.data,data=new Uint8Array(src.length)
+  const flip=!!mat.map.flipY
+  for(let y=0;y<h;y++){
+    const v=flip?1-(y+.5)/h:(y+.5)/h
+    // Upper lid casts a soft descending shadow over the top ~28% of the eye globe.
+    const topShadow=Math.max(0,Math.min(1,(v-.56)/.32))
+    const upper=1-.56*topShadow*topShadow
+    const botShadow=Math.max(0,Math.min(1,(.26-v)/.24))
+    const lower=1-.22*botShadow*botShadow
+    for(let x=0;x<w;x++){
+      const u=(x+.5)/w
+      const r=Math.hypot(u-.5,v-.5)*2
+      const rim=Math.max(0,Math.min(1,(r-.68)/.35))
+      const k=4*(y*w+x)
+      const occ=upper*lower*(1-.14*rim)
+      data[k]=Math.round(Math.min(255,src[k]*occ*(1+.04*rim)))
+      data[k+1]=Math.round(Math.min(255,src[k+1]*occ*(1-.07*rim)))
+      data[k+2]=Math.round(Math.min(255,src[k+2]*occ*(1-.08*rim)))
+      data[k+3]=255
+    }
+  }
+  const map=new T.DataTexture(data,w,h)
+  map.name='Cornea and iris color'
+  map.colorSpace=T.SRGBColorSpace
+  map.magFilter=T.LinearFilter
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=true
+  map.flipY=flip
+  map.needsUpdate=true
+  const out=new T.MeshPhysicalMaterial({
+    name:'Cornea and iris',map,roughness:.14,metalness:0,
+    clearcoat:1,clearcoatRoughness:.035,ior:1.38
+  })
+  return {mat:out,dispose(){map.dispose();out.dispose()}}
+}
+
+function portableBrows(geometry,mat){
+  const col=geometry.attributes.color
+  if(!col||col.itemSize!==4)return null
+  const arr=col.array.slice()
+  for(let i=0;i<arr.length;i+=4){
+    // Lift harsh jet-black spikes slightly and match the editor's subpixel softening.
+    arr[i]=Math.max(.024,arr[i])
+    arr[i+1]=Math.max(.016,arr[i+1])
+    arr[i+2]=Math.max(.012,arr[i+2])
+    arr[i+3]*=.74
+  }
+  geometry.setAttribute('color',new T.BufferAttribute(arr,4,col.normalized))
+  const out=mat.clone()
+  out.onBeforeCompile=()=>{}
+  return {mat:out,dispose(){out.dispose()}}
+}
+
+function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[],anime=null){
   const figure=stage.figure,b=figure.body,m=stage.model
   const out=new T.Group()
   out.name=title
@@ -103,7 +174,8 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[]){
     const item=garment&&(obj.knitItem??items.find(item=>item.id===garment.id))
     if(assembly&&item&&isFittedStocking(item))return
     const geometry=obj.geometry.clone()
-    geometry.applyMatrix4(new T.Matrix4().multiplyMatrices(local,obj.matrixWorld))
+    const fit=anime?.eyewear(obj)
+    geometry.applyMatrix4(new T.Matrix4().multiplyMatrices(local,fit?fit.clone().multiply(obj.matrixWorld):obj.matrixWorld))
     geometries.push(geometry)
     if(garment){
       if(!compactGarment(geometry))return
@@ -159,7 +231,11 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[]){
     }
     const dental=rigged&&geometry.userData.dental&&portableDentition(geometry,obj.material)
     if(dental)baked.push(dental)
-    const mesh=bind(geometry,dental?.mat??obj.material,obj.name||'Accessory')
+    const eye=!dental&&rigged&&obj.material?.name==='Cornea and iris'&&portableEye(obj.material)
+    if(eye)baked.push(eye)
+    const brow=!dental&&!eye&&rigged&&obj.material?.name==='Eyebrows'&&portableBrows(geometry,obj.material)
+    if(brow)baked.push(brow)
+    const mesh=bind(geometry,dental?.mat??eye?.mat??brow?.mat??obj.material,obj.name||'Accessory')
     if(rigged&&head&&!mesh.isSkinnedMesh)head.attach(mesh)
   }
   function dispose(){
@@ -169,11 +245,40 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[]){
     for(const texture of new Set([material.map,material.roughnessMap,material.normalMap]))texture?.dispose()
     material.dispose();skeleton.dispose()
   }
+  // The illustrated head replaces the source head, face shapes and all.
+  // Its neck follows the body skin below and the head above. The body
+  // keeps its full surface until every binder has read it.
+  let cut
+  function animeFace(body){
+    for(const key of Object.keys(g.morphAttributes))delete g.morphAttributes[key]
+    g.morphTargetsRelative=false
+    body.morphTargetInfluences=undefined
+    body.morphTargetDictionary=undefined
+    cut=headCut(g,b.baseIndex,anime.removed)
+    const result=animeFaceParts(anime.attachment,anime.model,{local,detail:anime.detail,
+      bodyColor:ringColor(g,cut.ring,material.map)})
+    baked.push(...result.textures,...result.materials)
+    const joint=b.jointNames.indexOf('head')
+    for(const part of result.parts){
+      geometries.push(part.geometry)
+      if(part.follow){
+        bindCloth??=garmentBinder(g)
+        bindCloth(part.geometry)
+        followJoint(part.geometry,part.follow,joint)
+      }
+      const mesh=bind(part.geometry,part.material,part.name,true)
+      mesh.userData.ultrahumanAnime=part.kind
+      if(part.seat)mesh.userData.ultrahumanSeat=part.seat
+      if(!mesh.isSkinnedMesh&&head)head.attach(mesh)
+    }
+    out.userData.ultrahumanAnime={version:1,face:'anime',shapes:result.shapes,gaze:result.gaze}
+  }
   try{
-    bind(g,material,'Fitted body')
+    const body=bind(g,material,'Fitted body')
     origin.updateMatrixWorld(true)
     local.copy(origin.matrixWorld).invert()
     origin.traverseVisible(accessory)
+    if(anime)animeFace(body)
     if(assembly){
       let bindStocking
       neutralStockings(b,m,items,(item,obj,shell,inactiveMarks)=>{
@@ -186,6 +291,7 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[]){
         addGarment(geometry,mat,item,name,inactiveMarks)
       })
     }
+    if(cut)applyHeadCut(g,cut)
     out.updateMatrixWorld(true)
     const garments=garmentReport(items,owners,assembly?.multi?'multi':assembly?'neutral':'posed')
     return {out,garments,dispose}
@@ -218,22 +324,43 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
   }
   await readyGarmentMaps(stage.figure.group)
   const items=visibleGarments(state)
-  const {out,garments,dispose}=await withTearPixels(items,()=>prepare(stage,title,resolution,true,assembly,rig?.shapes,items))
+  const face=rig?.animeFace?{detail:rig.animeFace.detail}:null
+  const {out,garments,dispose}=await withTearPixels(items,()=>prepare(stage,title,resolution,true,assembly,rig?.shapes,items,face))
   try{
     const animations=[]
     if(rig){
       const {animation,shapeReel}=await import('../rig/animation.js')
       if(rig.motion)animations.push(await animation(assembly,b,m,rig.state,rig.motion,(f,n)=>rig.progress?.('Sampling motion · '+(f+1)+' / '+n)))
       if(rig.reel&&rig.shapes?.length)animations.push(shapeReel(out))
+      const anime=out.userData.ultrahumanAnime
+      delete out.userData.ultrahumanAnime
       out.userData.ultrahuman={version:1,units:'metres',bind:'A',...assembly.stats,optimized:stats.changed,
         maxInfluences:assembly.multi?.maximum||4,weightSets:assembly.multi?.sets||1,shapes:rig.shapes?.length||0,shapeSource:'UE 5.9 MetaHuman ARKit poses on fitted neutral face',
         limitations:['Local calibration','No independent Mouth Close pose','No tongueRoll channel','Use joint motion and expression shapes separately']}
       if(rig.game){
         const {reduceGameRig}=await import('../rig/game.js')
-        reduceGameRig(out,assembly)
+        reduceGameRig(out,assembly,typeof rig.game==='object'?rig.game:undefined)
+      }
+      if(anime){
+        out.userData.ultrahuman.animeFace=anime
+        out.userData.ultrahuman.shapes=anime.shapes.length
+        out.userData.ultrahuman.shapeSource='Illustrated Humanoit head'
+        out.userData.ultrahuman.limitations=[...out.userData.ultrahuman.limitations,
+          'Illustrated head: shading and outlines come from the target toon shader','Gaze moves the eye texture offset']
+      }
+      if(rig.triangles){
+        // After the skeleton reduction, so face and hand regions read the
+        // final bone names. Fails before writing if the range is unreachable.
+        const {fitTriangleBudget}=await import('../rig/budget.js')
+        const lod=await fitTriangleBudget(out,rig.triangles,{hiddenSkin:rig.hiddenSkin!==false,progress:rig.progress})
+        rig.onTriangles?.(lod)
+      }else if(rig.lod){
+        const {optimizeGameScene}=await import('../rig/optimize.js')
+        await optimizeGameScene(out,typeof rig.lod==='object'?rig.lod:{ratio:rig.lod})
       }
       await rig.progress?.('Writing animation rig…')
     }
+    clearExportHints(out)
     if(garments.included.length||garments.omitted.length)out.userData.ultrahumanGarments=garments
     onGarments?.(garments)
     const credits=state?.engine==='epic'?epicExportNotice:[]

@@ -1,3 +1,4 @@
+import {sweep} from '../precision/solve/expression-sweep.js'
 import {packageStatus} from '../platform/packages.js'
 import {facePlacement,slot} from '../app/reference-data.js'
 import {detect} from '../app/auto-align/detect.js'
@@ -9,7 +10,7 @@ import {fitLight} from '../app/appearance/fit-light.js'
 import {fitPortraitLips} from '../lips/portrait.js'
 import {inheritSource} from '../studio/material-slots.js'
 
-const stages=['skin','complexion','eyes','brows','lighting','lips']
+const stages=['skin','complexion','eyes','brows','lighting','lips','lip-shape']
 function reference(state,imageId,imageUrl){
   const {head,previews}=state.nodes
   if(!state.started||state.paused||!['ready','working','error'].includes(head.status)||
@@ -31,7 +32,7 @@ function changed(before,after){
 
 // Work against a neutral copy. The live editor owns the render buffers and
 // the outer task, while Auto Align's internal edits only touch this copy.
-async function solve(ctx,stage,image,signal,step){
+async function solve(ctx,stage,image,signal,step,lights){
   const base=ctx.snapshot()
   base.head.expression={}
   base.head.rawExpression={}
@@ -63,11 +64,22 @@ async function solve(ctx,stage,image,signal,step){
     const {values,anatomy}=base.head
     return {head:changed(ctx.s.head,{values,anatomy}),message:result.message}
   }
-  if(stage==='lips'){
+  if(stage==='lips'||stage==='lip-shape'){
     await step('Tracing lip contours')
-    const {info,look}=await fitPortraitLips(local,image,{shape:false,signal,
+    const {info,look,head}=await fitPortraitLips(local,image,{shape:stage==='lip-shape',signal,
       progress:text=>{ctx.dom.busy.textContent=text+' · Esc to cancel'}})
     if(info.skipped)return {message:info.warning}
+    if(stage==='lip-shape'){
+      if(info.checkContact||!Number.isFinite(info.after)||!(info.after<info.before))
+        return {message:info.warning||'Check the lip trace and contact in Fit lips.'}
+      const patch=changed(base.head,{values:head.values??base.head.values,anatomy:head.anatomy??base.head.anatomy})
+      await step('Checking lip form through blink, smile and open jaw')
+      const {triangles,anchor,head:rig}=ctx.body
+      const motion=sweep(triangles,h=>rig.apply({positions:anchor},h).head.anchor,base.head,{...base.head,...patch})
+      if(motion.flags.length)return {message:'Lip shape failed motion checks. Inspect the contact line and teeth.'}
+      return {head:patch,
+        message:'Lip shape error '+info.before.toFixed(2)+' → '+info.after.toFixed(2)+'. Check seam, profile and expressions.'}
+    }
     return {look:changed(base.look,look),message:'Fitted lip surface. '+(info.warning||'Check the corners and contact line.')}
   }
 
@@ -75,7 +87,7 @@ async function solve(ctx,stage,image,signal,step){
   if(!view)throw Error('Too few landmarks. Use a clear, centered front portrait.')
   Object.assign(item,view.measure(ctx.fitIdentity(false,base),'photo').placement)
   const {state,info}=stage==='brows'?await fitBrows(ctx,base,data,step):
-    stage==='lighting'?await fitLight(ctx,base,pair,data,step,true):
+    stage==='lighting'?await fitLight(ctx,base,pair,data,step,true,lights):
       await fitColors(ctx,base,pair,data,step,stage==='complexion')
   if(!info.changed)return {message:info.reason}
   const head=stage==='brows'?changed(base.head,{anatomy:state.head.anatomy}):{}
@@ -89,9 +101,18 @@ async function solve(ctx,stage,image,signal,step){
 export async function fitPortrait({ctx,state,imageUrl,imageId,stage,signal,onProgress}){
   if(!stages.includes(stage))throw Error('Choose a portrait fitting stage.')
   const url=reference(state,imageId,imageUrl)
+  return (await fitPortraitImage({ctx,url,stage,signal,onProgress})).message
+}
+
+export const portraitStages=stages
+// Fit one appearance stage from a local front portrait URL. Commits a single
+// undoable edit, or none when the stage finds no reliable improvement.
+export async function fitPortraitImage({ctx,url,stage,signal,onProgress,lights}){
+  if(!stages.includes(stage))throw Error('Choose a portrait fitting stage.')
+  if(typeof url!=='string'||!url.startsWith('blob:'))throw Error('This local portrait is unavailable. Check the selected image.')
   const {s,origin}=ctx
   if(s.engine!=='epic'||s.rig||!s.head||!ctx.body.head)throw Error('Open an editable, unrigged MetaHuman face.')
-  if(['skin','complexion','lips'].includes(stage)&&!inheritSource(s.look))
+  if(['skin','complexion','lips','lip-shape'].includes(stage)&&!inheritSource(s.look))
     throw Error('Enable material inheritance to fit the portrait surface.')
   const baseline=JSON.stringify(s)
   function guard(){
@@ -128,7 +149,7 @@ export async function fitPortrait({ctx,state,imageUrl,imageId,stage,signal,onPro
       if(event.key==='Escape'){event.stopImmediatePropagation();cancel.abort()}
     }
     window.addEventListener('keydown',escape,{capture:true})
-    try{return await solve(ctx,stage,image,signal,step)}
+    try{return await solve(ctx,stage,image,signal,step,lights)}
     catch(error){return {error}}
     finally{
       window.removeEventListener('keydown',escape,{capture:true})
@@ -145,13 +166,13 @@ export async function fitPortrait({ctx,state,imageUrl,imageId,stage,signal,onPro
   }
   const {head={},look={},message}=result
   if(!Object.keys(head).length&&!Object.keys(look).length)
-    return 'Unchanged · '+(message||'No reliable improvement.')
+    return {applied:false,message:'Unchanged · '+(message||'No reliable improvement.')}
   let applied=false
   ctx.edit(current=>{
     Object.assign(current.head,head)
     Object.assign(current.look,look)
     applied=true
-  },'commit',{panel:true,resetFit:stage==='eyes'})
+  },'commit',{panel:true,resetFit:stage==='eyes'||stage==='lip-shape'})
   if(!applied||ctx.s!==s)throw Error('Could not apply the portrait fit. Check editor warnings.')
-  return (stage==='eyes'?message:message+' Undo to restore.').slice(0,500)
+  return {applied:true,message:(stage==='eyes'?message:message+' Undo to restore.').slice(0,500)}
 }

@@ -31,6 +31,21 @@ function atlasMap(atlas,key){
   return tex
 }
 
+// A tone per knot for the fine hairs, and the average of each lock for its card.
+export function toneMaps({fiberLocks,rig},{tones}){
+  if(!tones)return null
+  const n=fiberLocks.length,locks=rig.parent.length,rows=Math.ceil(n/8)
+  const fine=new Uint8Array(8*N*rows),mean=new Uint8Array(N*locks),sum=new Float32Array(N*locks),count=new Uint32Array(locks)
+  fine.set(tones)
+  for(let i=0;i<n;i++){
+    const lock=fiberLocks[i]
+    count[lock]++
+    for(let j=0;j<N;j++)sum[lock*N+j]+=tones[i*N+j]
+  }
+  for(let i=0;i<mean.length;i++)mean[i]=Math.round(sum[i]/(count[(i/N)|0]||1))
+  return {fiberTone:dataMap(fine,8*N,rows,T.RedFormat),lockTone:dataMap(mean,N,locks,T.RedFormat)}
+}
+
 // One frame palette shared by all three draws. Preserve the exact rest
 // basis on reset, and reuse the working arrays throughout playback.
 function framePalette(rest){
@@ -105,19 +120,20 @@ export function hybridHair(bake,fibers,scalp,contact,wispStart){
   const body=new T.Data3DTexture(contact?.data??new Uint8Array([255]),...(contact?size:[1,1,1]))
   body.format=T.RedFormat;body.magFilter=body.minFilter=T.LinearFilter;body.needsUpdate=true
   const sheet=()=>dataMap(new Uint8Array(supportBytes),supportWidth,supportHeight)
+  const toned=toneMaps(bake,fibers)
   const textures={framesMap:palette.texture,visibilityMap:dataMap(optics.visibility,N,count),
     arcMap:dataMap(rig.frames.arcLengths,N,count,T.RedFormat,T.FloatType),
     sheenMap:dataMap(optics.sheen??neutralSheen(count),N,count),
     supportA:sheet(),supportB:sheet(),
     coverageMap:atlasMap(cards.atlas,'coverage'),flowMap:atlasMap(cards.atlas,'flow'),
-    skinRadius:skin,bodyField:body,detailPath:details.texture,...details.maps}
+    skinRadius:skin,bodyField:body,detailPath:details.texture,...details.maps,...toned}
   const uniforms={}
   for(const [key,value] of Object.entries({...textures,checkScalp:!!scalp,checkBody:!!contact,
     checkSupport:false,supportMix:0,hairCover:new T.Vector4(),
     rootDye:new T.Color(),rootSpan:new T.Vector2(-1,0),
     skinOrigin:new T.Vector3(...scalpOrigin),fieldOrigin:new T.Vector3(...origin),fieldSize:new T.Vector3(...size),
     power:1,density:1,opticalScale:1,viewportHeight:1,detailCount:detailLimit,detailStride:1,curveDetail:1,
-    influence:details.selection?.influence,showLocks:false,
+    influence:details.selection?.influence,showLocks:false,streaks:1,
     tint:new T.Color(),accent:new T.Color(),sun:new T.Vector3(0,1,0),finish:new T.Vector4()}))uniforms[key]={value}
 
   function layer(name,geometry,vertexShader,fragmentShader,order,transparent){
@@ -138,6 +154,7 @@ export function hybridHair(bake,fibers,scalp,contact,wispStart){
   const fringe=layer('Lock fringe',card,cardVertex,cardFragment,3,true)
   const detail=layer('Fine hairs',details.geometry,detailVertex,detailFragment,4,true)
   if(details.selection)for(const layer of [core,fringe,detail])layer.material.defines.SECTIONS=1
+  if(toned)for(const layer of [core,fringe,detail])layer.material.defines.PHOTO_TONE=1
   const orientation=new T.Matrix4()
   const stats={locks:count,cards:cards.cards.length,cardTriangles:card.index.count/3,
     detailLimit,detailCount:0,detailSections:0,triangles:0,frameBytes:palette.texture.image.data.byteLength}
@@ -161,7 +178,8 @@ export function hybridHair(bake,fibers,scalp,contact,wispStart){
       stats.contactSections=details.selection.bendCount
       // Coverage belongs to the fitted bundle. The diameter slider only
       // affects the fine fibers, even for very light, fine blonde styles.
-      uniforms.opticalScale.value=.39
+      // A photographed cut has solid hair behind its streaks without turning the ends opaque.
+      uniforms.opticalScale.value=toned?.75:.39
     }else{
       // A stable prefix of fine hairs fades in over the last 15% of the
       // current budget. Keep the motion and all painted IDs unchanged.
@@ -235,6 +253,7 @@ export function hybridHair(bake,fibers,scalp,contact,wispStart){
     const radius=details.selection?.0000021*s.width:
       .0000021*Math.min(s.width,39)+.00000039*Math.max(s.width-39,0)
     uniforms.finish.value.set(radius,.01*s.gloss,.01*s.roots,.01*s.tips)
+    uniforms.streaks.value=clay?0:(s.streaks??100)*.01
     dye(s)
   }
   function setDebug(mode){

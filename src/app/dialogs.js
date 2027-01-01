@@ -5,7 +5,8 @@ import {legacyDraft,assemblyIncludesProject,projectTypes} from './storage.js'
 import {applyStyle,readHairFile} from '../hair-studio/library.js'
 import {hairstyleLimit} from '../platform/hairstyles.js'
 import {isRigged} from '../rig/schema.js'
-import {$,all,div,h,span,attr,icon,button,tool,select,info,titleRow,download,slug,readFile} from './ui.js'
+import {$,all,div,h,span,attr,icon,button,tool,select,toggle,info,titleRow,download,slug,readFile} from './ui.js'
+import {triangleBudgets} from '../rig/budget-tiers.js'
 import {engines,faceSettings} from './models.js'
 import {stateFor} from './runtime.js'
 import {sharedKey,draftKey,parseFace,applyFace,faceDocument,faceJSON} from '../precision/document.js'
@@ -201,7 +202,7 @@ export function bindDialogs(ctx){
     save('Editable project','Humanoit file with local assets','FileBox',()=>ctx.downloadProject())
     save('Rigged model','GLB with current pose and visible wardrobe','PersonStanding',send('glb'))
     if(ctx.s.engine==='epic'){
-      save('Game-ready GLB','Neutral A-pose · 52 Mixamo bones · 51 facial shapes','Waypoints',send('game'))
+      save('Game-ready GLB','Neutral A-pose · 52 Mixamo bones · '+(ctx.stage?.figure?.animeFaceActive?'Anime face rig':'51 facial shapes'),'Waypoints',()=>ctx.gameExport())
       if(isRigged(ctx.s))save('Animation rig','Neutral GLB with the clips selected in Pose → Rigging','Bone',send('animation'))
       else save('Build animation rig','Join the body and face in Pose → Rigging','Bone',()=>ctx.switchTab('Pose',true,'Rigging'))
     }
@@ -231,6 +232,42 @@ export function bindDialogs(ctx){
     save('Measurements','CSV with active pins, targets, fits and slider bounds','FileSpreadsheet',send('csv'))
     save('Viewport image','PNG of the current camera view','Camera',()=>ctx.capture())
     main.append(info('Use the editable project to keep the full rig, imported sources and wardrobe settings.'))
+  }
+  // Session choices only. Each export reads the live character.
+  ctx.gameExport=()=>{
+    const {main,close}=modal('Game-ready GLB')
+    const prefs=ctx.gameExportOptions??={triangles:'full',hair:'auto',hiddenSkin:true,face:'anime'}
+    prefs.face??='anime'
+    const anime=ctx.stage?.figure?.animeFaceActive===true
+    const n=v=>v.toLocaleString('en')
+    const tiers={full:'Full detail',...Object.fromEntries(Object.values(triangleBudgets).map(t=>[t.id,t.label+' · '+n(t.min)+'–'+n(t.max)]))}
+    const use=info(''),density=info('Reduces the face last and keeps hands and expressions denser.'),hairNote=info(''),faceNote=info('')
+    const update=()=>{
+      const tier=triangleBudgets[prefs.triangles]
+      use.textContent=tier?tier.use:'Keeps every triangle of the fitted character.'
+      hairNote.textContent={auto:'Uses the solid shell when the cards would not fit the budget.',
+        cards:'Keeps the fitted hair cards. Small budgets can thin them.',
+        shell:'Opaque hair volume with baked strand streaks. Suits stylized characters.'}[prefs.hair]
+      faceNote.textContent={anime:'Flat skin, baked eyes and line work, and 12 expression shapes. Shade it with a toon shader in your engine.',
+        native:'The realistic head with 51 facial shapes.'}[prefs.face]
+      density.hidden=skin.hidden=!tier
+    }
+    const skin=toggle('Remove skin under opaque clothing',prefs.hiddenSkin,v=>prefs.hiddenSkin=v)
+    const run=()=>{
+      close()
+      ctx.task('Preparing export…',async()=>{
+        const {exportAsset}=await import('./export.js')
+        await exportAsset(ctx,'game',undefined,{game:{triangles:prefs.triangles==='full'?null:prefs.triangles,
+          hair:prefs.hair,hiddenSkin:prefs.hiddenSkin,face:prefs.face}})
+      })
+    }
+    const face=anime?[titleRow('Face'),select('Exported face',{anime:'Anime face rig',native:'MetaHuman face'},prefs.face,v=>{prefs.face=v;update()}),faceNote]:[]
+    main.append(div('stack',
+      ...face,
+      titleRow('Triangles'),select('Triangle budget',tiers,prefs.triangles,v=>{prefs.triangles=v;update()}),use,density,skin,
+      titleRow('Hair'),select('Hair geometry',{auto:'Automatic',cards:'Hair cards',shell:'Solid shell'},prefs.hair,v=>{prefs.hair=v;update()}),hairNote),
+      div('modal-bottom',button('Cancel',close,'','secondary'),button('Export GLB',run,'Download','primary')))
+    update()
   }
   ctx.events=()=>{
     window.addEventListener('pointerdown',e=>{if(popup&&!popup.contains(e.target))dismiss()},true)

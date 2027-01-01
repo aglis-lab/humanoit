@@ -21,14 +21,17 @@ function install(mesh,record){
   const ranges=new Map(groups.map(g=>[g,{start:g.start,count:g.count,size:0}]))
   const view=new Matrix4(),region=new Sphere()
   let enabled=false
-  mesh.onBeforeShadow=()=>geo.setIndex(index)
+  // A viewport triangle budget swaps in its own list for the whole draw.
+  mesh.onBeforeShadow=()=>{if(!mesh.userData.viewportBudget)geo.setIndex(index)}
   mesh.onBeforeRender=(renderer,scene,camera,geometry,material,group)=>{
+    if(mesh.userData.viewportBudget)return
     const range=ranges.get(group)
     if(!enabled||!range||material.wireframe||!camera.userData.studioViewport)return geo.setIndex(index)
     group.count=range.size
     geo.setIndex(compact)
   }
   mesh.onAfterRender=(renderer,scene,camera,geometry,material,group)=>{
+    if(mesh.userData.viewportBudget)return
     geo.setIndex(index)
     const range=ranges.get(group)
     if(range)group.count=range.count

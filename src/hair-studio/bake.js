@@ -121,10 +121,28 @@ function workspaceName(groom){
 
 // The old guide ribbons remain available through cards() for reference
 // tools. All user exports consume the actual cut paths and coverage bake.
-async function fittedCards(studio,look){
-  const [bake,{staticMesh}]=await Promise.all([studio.ensureLocks(),import('./locks/game.js')])
-  if(studio.locks!==bake)throw Error('The hairstyle changed. Export the new fit again.')
-  return staticMesh(bake,studio.view.fibers,look)
+async function fittedCards(studio,look,game=false){
+  const view=studio.view
+  const [bake,{staticMesh,gameHairCards,gameCores}]=await Promise.all([studio.ensureLocks(),import('./locks/game.js')])
+  if(studio.locks!==bake||studio.view!==view)throw Error('The hairstyle changed. Export the new fit again.')
+  if(!game)return staticMesh(bake,view.fibers,look)
+  const {out,ids,inner}=view.fibers
+  const cores=await gameCores({out,ids,inner,wispStart:studio.base?.wispStart},bake.rig.frames).catch(()=>null)
+  return gameHairCards(bake,view.fibers,look,cores?.near??null)
+}
+
+// Use the detailed core when its share of the budget can hold most of it.
+// The crowd core keeps a locked silhouette at about 500 vertices.
+async function fittedShell(studio,look,triangles){
+  const view=studio.view
+  const [bake,{shellMesh,gameCores}]=await Promise.all([studio.ensureLocks(),import('./locks/game.js')])
+  if(studio.locks!==bake||studio.view!==view)throw Error('The hairstyle changed. Export the new fit again.')
+  const {out,ids,inner}=view.fibers
+  const fibers={out,ids,inner,wispStart:studio.base?.wispStart}
+  const cores=await gameCores(fibers,bake.rig.frames)
+  const near=cores.near.indices.length/3
+  const core=!triangles||hairShare*triangles>=.75*near?cores.near:cores.crowd
+  return shellMesh(bake,fibers,look,core)
 }
 
 export async function bake(ctx,type,{onProgress,signal,target='mobile',animation='auto'}={}){
@@ -201,11 +219,31 @@ export async function bake(ctx,type,{onProgress,signal,target='mobile',animation
   const pair={[file]:hairstyleBytes(archive,false),[hairstylePreview(file)]:hairstyleBytes(jpg,true)}
   return save(zipSync(pair,{level:0}),'.zip','application/zip')
 }
-export async function withBakedHair(ctx,fn){
+// hair: 'cards' keeps the fitted cards, 'shell' uses the opaque game volume
+// and 'auto' chooses the shell when the cards would not fit a share of
+// the whole-character triangle budget given in `triangles`.
+export const hairModes=['auto','cards','shell']
+const hairShare=.13
+function meshTriangles(obj){
+  let tris=0
+  obj.traverse(o=>{if(o.isMesh&&o.geometry?.index)tris+=o.geometry.index.count/3})
+  return tris
+}
+export async function withBakedHair(ctx,fn,{hair='cards',triangles=null}={}){
+  if(!hairModes.includes(hair))throw Error('Choose cards, shell or auto for the hair.')
   const studio=ctx.stage.figure.studio
   if(!studio?.root.visible||ctx.s.look.groom.pending)return fn()
-  const mesh=await fittedCards(studio,ctx.s.look)
+  let mesh=hair==='shell'?await fittedShell(studio,ctx.s.look,triangles):await fittedCards(studio,ctx.s.look,true)
+  if(hair==='auto'&&triangles&&meshTriangles(mesh)>2.5*hairShare*triangles){
+    mesh.dispose()
+    mesh=await fittedShell(studio,ctx.s.look,triangles)
+  }
   studio.root.parent.add(mesh)
+  // The baked copy takes the place of the groom, including the fit that
+  // moves it onto an illustrated head.
+  studio.followers??=new Set()
+  studio.followers.add(mesh)
+  studio.root.matrix.decompose(mesh.position,mesh.quaternion,mesh.scale)
   studio.root.visible=false
-  try{return await fn()}finally{mesh.removeFromParent();mesh.dispose();studio.root.visible=true}
+  try{return await fn()}finally{studio.followers.delete(mesh);mesh.removeFromParent();mesh.dispose();studio.root.visible=true}
 }

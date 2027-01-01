@@ -3,7 +3,7 @@ import {updateSkinHighlights} from '../skin/material.js'
 import {resolvePipeline} from './preview-pipelines.js'
 import {animeAttachment} from '../portrait/anime.js'
 import {animeHair} from '../portrait/anime-hair.js'
-import {eyeAccessories} from '../portrait/anime-accessories.js'
+import {eyeAccessories,eyeMount,eyewearTransform} from '../portrait/anime-accessories.js'
 import {garmentMeshes} from './garment-meshes.js'
 import {neckSurface} from '../portrait/anime-neck.js'
 import {createToeRefinement} from '../extremities/toe-refinement.js'
@@ -31,7 +31,7 @@ import {lashDefaults} from '../portrait/head-properties.js'
 const defaultInputs=Object.fromEntries([...Object.keys(studioLook).filter(k=>/^(skin|nail|lip)/.test(k)),...eyeKeys].map(k=>[k,studioLook[k]]))
 export function materialView(look){
   if(inheritSource(look))return look
-  return {...look,...defaultInputs,skinSource:'studio',eyeSource:'studio',faceMap:null,lipMap:null,
+  return {...look,...defaultInputs,skinSource:'studio',eyeSource:'studio',faceMap:null,faceTone:null,lipMap:null,
     textureOverrides:false,creatorSkin:null,creatorMakeup:null,creatorDental:undefined,
     creatorLashes:{...lashDefaults,bEnableGrooms:look.creatorLashes?.bEnableGrooms??lashDefaults.bEnableGrooms}}
 }
@@ -163,6 +163,19 @@ export async function createFigure(body) {
       illustratedHair.present(true)
     }
   }
+  // Game exports can keep the illustrated head. The live rig is hidden
+  // from the collection, which reads its geometry through the context.
+  // Eyewear moves onto the illustrated head as it does in the viewport.
+  function withAnimePortrait(collect){
+    if(!anime?.group.visible)return collect(null)
+    const eyes=new Set(garmentMeshes(group,current.preview,'eyes'))
+    const mount=eyeMount(current.restPositions,anime)
+    anime.group.visible=false
+    try{
+      return collect({attachment:anime,model:current,removed:anime.removed,
+        eyewear:obj=>mount&&eyes.has(obj)?eyewearTransform(anime,mount):null})
+    }finally{anime.group.visible=true}
+  }
   function setSurface(m){
     if(anime?.group.visible)anime.surface(m)
     for(const [key,src] of [['position',m.positions],['normal',m.normals]]){
@@ -261,6 +274,7 @@ export async function createFigure(body) {
     const dirty=portrait?.update(m,options)
     if(portrait)portrait.face.visible=!custom
     studio?.update(m,look,!covered&&mode!=='wire')
+    surface.scalp.update(studio,look,!covered&&body.engine==='epic')
     illustratedHair?.update(m,options)
     // The material switch can disable the source maps. Slot selection still needs both UV tiles.
     slotUVs=look.creatorMaterials?.enabled===true
@@ -314,5 +328,5 @@ export async function createFigure(body) {
       if(anime?.group.visible)return eyewear(garmentMeshes(group,current.preview,'eyes'),current.restPositions)
     },
     get animeFaceActive(){return anime?.group.visible===true},
-    update,previewSurface,updatePolish,updateRealisticShading,updateAnimeShading,updateClayShading,exportNormals,withSourcePortrait,animateEyes,dispose}
+    update,previewSurface,updatePolish,updateRealisticShading,updateAnimeShading,updateClayShading,exportNormals,withSourcePortrait,withAnimePortrait,animateEyes,dispose}
 }

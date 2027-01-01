@@ -1,4 +1,4 @@
-import {N,stride} from './curves.js'
+import {N,maxFibers,stride} from './curves.js'
 
 // Only retain contacts. Each pair stores a point index and three signed
 // millimetre offsets from guide motion. No per-fiber history is simulated.
@@ -68,7 +68,7 @@ export function blendContacts(out,a,b,t){
 // Stored and streamed tables continue to use their original point IDs.
 export function compactContacts(samples,pointCount){
   if(!samples.length||!samples[0].contact)return
-  if(!Number.isInteger(pointCount)||pointCount<1||pointCount>20000*N)throw Error('Invalid hair point count')
+  if(!Number.isInteger(pointCount)||pointCount<1||pointCount>maxFibers*N)throw Error('Invalid hair point count')
   const height=Math.ceil(pointCount/1024)
   // Pad the underlying buffer once to hold a 1024-wide R32UI texture.
   const slots=new Uint32Array(height*1024).subarray(0,pointCount)

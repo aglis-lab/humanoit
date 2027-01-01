@@ -34,7 +34,7 @@ test('hair requires control and files, accepts only bounded brush and setting va
   const schema=commands.humanoit_groom_hair.inputSchema
   for(const args of [
     {},{changes:{}},{changes:{volume:101}},{changes:{density:0}},{changes:{density:3.1}},
-    {zone:'fringe',changes:{strandDetail:true}},{changes:{fit:{follow:true}}},
+    {zone:'fringe',changes:{strandDetail:true}},{changes:{fit:{follow:true}}},{changes:{renderMode:'cards'}},
     {comb:{t:.4,deltaMm:[0,0,90]}},{comb:{t:.4,deltaMm:[0,0,0]}}
   ])assert.equal(schema.safeParse({expected,...args}).success,false)
 })
@@ -64,8 +64,9 @@ test('procedural hair and zone strokes use editable settings on the current head
   const after=style(base,groom,roots)
   assert.notDeepEqual(after.out,previous.out)
   for(let i=0;i<roots.length/3;i++)assert.deepEqual(after.out.slice(i*stride,i*stride+3),previous.out.slice(i*stride,i*stride+3))
-  const detailed=await call('groom_hair',{expected:groomed.revision,changes:{strandDetail:true,rootColor:'#662200',rootLength:4}})
+  const detailed=await call('groom_hair',{expected:groomed.revision,changes:{strandDetail:true,renderMode:'strands',rootColor:'#662200',rootLength:4}})
   assert.equal(detailed.settings.rootColor,'#662200')
+  assert.equal(detailed.settings.renderMode,'strands')
   await assert.rejects(call('groom_hair',{expected:groomed.revision,changes:{length:130}}),/changed/)
   const removed=await call('apply_hairstyle',{expected:detailed.revision,id:'none'})
   assert.equal(removed.settings,null)

@@ -4,7 +4,7 @@ import {surfaceFit} from './fit-surface.js'
 import * as T from 'three'
 import {follower} from '../portrait/surface.js'
 import {projector} from '../portrait/attachment.js'
-import {N,stride,preset,style,knownCut,children} from './curves.js'
+import {N,stride,maxFibers,preset,style,knownCut,children} from './curves.js'
 import {cutSource,trimFibers} from './trim.js'
 import {lockSession} from './locks/session.js'
 import {createLockSolver,lockDt} from './locks/motion.js'
@@ -335,7 +335,7 @@ export function hairStudio(body,parent){
     const roots=new Float32Array(base.roots.length)
     bind(roots,head)
     const {cut,density,length,part,volume,curl,clump,frizz,hold,zones,edits}=s
-    if(!Number.isInteger(density)||density<1||density>20000||!knownCut(cut))throw Error('Invalid hair preset or strand count.')
+    if(!Number.isInteger(density)||density<1||density>(s.strandOnly?maxFibers:20000)||!knownCut(cut))throw Error('Invalid hair preset or strand count.')
     const geometryEdits=edits.filter(e=>e.op!=='Tint'&&e.op!=='Untint')
     const next=JSON.stringify([cut,density,length,part,volume,curl,clump,frizz,hold,zones,geometryEdits,s.curlGuides,s.endHeight,s.tipVariation])
     const layers=m.preview?null:surfaces(m)

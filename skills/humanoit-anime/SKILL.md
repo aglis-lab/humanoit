@@ -57,4 +57,4 @@ The first three isolate skull ink, lip visibility and light response. The eye pr
 
 For a whole look use **Presets → + Save as preset**, then reopen the full card under **Saved** on the same browser origin. Check the project separately. Saved looks can retain attached originals.
 
-Deliver a private matched comparison and state remaining differences. **Export → Viewport image** captures the illustrated head and locks. Native mesh exports retain the underlying head and hair. Verify the requested output itself.
+Deliver a private matched comparison and state remaining differences. **Export → Viewport image** captures the illustrated head and locks. Native mesh exports retain the underlying head and hair. **Game-ready GLB** keeps the illustrated head by default, with flat skin, baked line work and 12 ARKit shapes. Its shading and outlines come from the engine's toon shader. Verify the requested output itself.

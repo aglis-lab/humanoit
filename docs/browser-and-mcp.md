@@ -22,8 +22,8 @@ flowchart LR
 
 ## Try it locally
 
-1. Run `npm ci` with Node 22.12 or newer. Run `npm run dev`. Open [the local editor](http://localhost:5848/editor) in desktop Chrome or Edge.
-2. Choose **Copy AI instructions** for an assistant that can run commands on this computer, or copy the command into Terminal or PowerShell. Keep Companion running. Connect, approve the exact origin, then [set up editor files](packages.md). Choose a writable Projects folder in **Open** or **Save As**.
+1. Run `npm ci` with Node 22.12 or newer. Run `npm run dev`. It starts Companion and opens [the local editor](http://localhost:5848/editor). Use desktop Chrome or Edge.
+2. Keep the terminal open. Connect, approve the exact origin, then [set up editor files](packages.md). Choose a writable Projects folder in **Open** or **Save As**.
 3. Open a project. In **Settings → Integrations → AI assistant (MCP)**, optionally check **Allow editor control**. Click **Enable MCP**. If prompted, click **Connect** and approve the editor address. Select **Copy instructions**. Paste the line into a trusted, local MCP-capable assistant. If prompted by the browser, allow local network access for the editor. Close Settings before requesting an edit.
 4. If the status says **Connected · Inspect only**, check **Allow editor control** and confirm the prompt to grant control without pairing again. Uncheck it to revoke control immediately. While Settings is open, inspection works and reports the editor as busy. Close Settings to allow edits. Neither Save nor Cancel changes the session permissions.
 5. Ask the assistant to inspect the outfit, open Clothing and dye a specific garment. Check the viewport and use Undo as needed. The user decides what to save. Click **MCP** in the top bar to open Settings. Your permission choices are saved immediately in this browser, even before you enable MCP. **Disable MCP** revokes the connection and turns off automatic reconnection.
@@ -126,6 +126,7 @@ The tab generates a five-minute random code in memory. Copying starts connection
 | humanoit_check_garment_motion | With control and capture access, check visible sewn clothing in Dynamic. Stop playback, open Body or Clothing and pass the current outfit version and an optional angle. Returns three decoded views, times, backend and pin counts. With a wizard target, publishes the evidence and returns a revision. Restores the fitting pose without saving. |
 | humanoit_smooth_face | Smooth or restore a local patch of facial skin with editor control. Image points also require viewport capture access. |
 | humanoit_save_project | With project access, save a new copy by name or update the current file. Pass `expectedFile` with the exact working filename including extension to stop if the user switched projects. |
+| humanoit_export | With project access, write a new GLB to Projects. For `preset:"game"`, `triangles` fits the whole file into a range (`hero`, `standard`, `low`, `mobile`, `tiny` or `{"max":6500}`), `hair` chooses `auto`, `cards` or `shell`, and `hiddenSkin:false` keeps skin under clothing. With the Anime face rig on, `face:"anime"` (default) exports the illustrated head and `face:"native"` the MetaHuman head. The result reports the final count and the exported `face`. |
 
 The [assistant guide](../mcp/SKILL.md) is available as `humanoit://guide` and an MCP prompt.
 
@@ -154,6 +155,25 @@ const {image} = await runEditorCommand(ctx, access, 'humanoit_capture',
 ```
 
 Run `node scripts/qa/mcp-refinement.mjs` with Chrome and a development server running on port 5848. Override the editor URL with `HUMANOIT_URL`. This check uses the local character pack and does not save the project or renders.
+
+### Match reference photos
+
+An assistant can fit the character to photographs with the same local solvers as **References → Auto Align** and **Solve Appearance**. No provider account is needed. The [quickstart](../mcp/QUICKSTART.md) ships as `humanoit://quickstart` and as the `match-photo` prompt.
+
+| Tool | What it does | Permissions |
+| --- | --- | --- |
+| `humanoit_fit_references` | Auto Align for the body (front, side, back) or the face (front plus one profile). One Undo step | Control |
+| `humanoit_fit_portrait` | One appearance stage from a front portrait: skin, complexion, eyes, brows, lighting or lips | Control |
+| `humanoit_likeness` | Scores the face or body against a photo and returns a side-by-side PNG. No edits | Control and viewport captures |
+| `humanoit_load_views` | Separates and aligns up to five views of one head, plus tied-back face views. No edits | Control |
+| `humanoit_compare_views` | Scores hair, face, profile and skin in every loaded view, with a comparison sheet. No edits | Control and viewport captures |
+| `humanoit_grow_hair` | Builds an editable 40,000-fiber hairstyle from the loaded views. One Undo step | Control and project files |
+| `humanoit_match_views` | Runs light, face, portrait, hair and color, undoing a stage that lowers its score. One Undo step | Control, project files and viewport captures |
+| `humanoit_match_photo` | Runs body, face, eyes, brows and skin in order, with scores before and after when captures are allowed | Control |
+
+Each image is either a PNG, JPEG or WebP file in the Projects folder, such as `{"file":"front.jpg"}`, or a slot on the project's reference board, such as `{"board":"Face front"}`. Files also need project file access. The editor reads them only for the call and never adds them to the project or the project list. Close **References** before measuring likeness.
+
+The face score aligns 478 MediaPipe landmarks from the photo and from a bald front render, then reports each region's error as a percentage of the eye distance. The body score compares limb proportions and the normalized silhouette. Both measure geometry only, so inspect the comparison image as well.
 
 ### Compare a fit without auto-framing
 
@@ -194,7 +214,7 @@ Open the wizard and read `humanoit://wizard`, `humanoit://fitting`, `humanoit://
 
 When Tripo is enabled, approving ten views starts a paid detailed head scan if a paired assistant has control, captures and project files. It sends the approved bald front and profile. Opening, reloading, reconnecting and polling never start a scan. Inspect `nodes.head.nextStep`, `job`, `summary` and `scanFile` before acting. To resume an interrupted download, send the same `scan` event for Head and the same views. The local receipt identifies the existing task. Leave completed scans in place.
 
-With a stable, unrigged character, pass `wizardId` and the Projects filename to `humanoit_head_overview`. This posts the mesh preview to Head. Mark seven pixels on the frontal image and run `humanoit_fit_head` with `guardMotion` and `refine` enabled. Inspect the fixed sample distances, regional regressions and 101 blink samples plus the other expressions. Apply only a reviewed fit with a valid token. Use `retainHead` with a reason if the measured original is better. Use `fitPortrait` for appearance on the accepted shape. Verify the neck join and expressions on the assembled character. Publish supporting captures in `triptych`, `eyes` and `lips` before completing Head. The [wizard guide](../skills/humanoit-wizard/SKILL.md#lead-with-head-after-approval) covers the sequence and photo-only alternative.
+With a stable, unrigged character, pass `wizardId` and the Projects filename to `humanoit_head_overview`. This posts the mesh preview to Head. Mark seven pixels on the frontal image and run `humanoit_fit_head` with `guardMotion` and `refine` enabled. Inspect the fixed sample distances, regional regressions and 101 blink samples plus the other expressions. Apply only a reviewed fit with a valid token. Use `retainHead` with a reason if the measured original is better. Use `fitPortrait` for appearance on the accepted shape. Verify the neck join and expressions on the assembled character. Publish supporting captures in `triptych`, `eyes` and `lips` before completing Head. The [wizard guide](../skills/humanoit-wizard/SKILL.md#lead-with-head-after-approval) covers the sequence and photo-only alternative. For a complete bald scan request `intensive:true`. Inspect crown, back, masked volume and triangle centers. Check `posture` controls and register the matched pair with `headFrame`. Use `fitPortrait` stage `lip-shape` for form separately from `lips` for color. Require independent critic then lead `headVerdict` PASS on the same Head preview before requesting review. Follow `humanoit://wizard` for the exact fields.
 
 ### Smooth a spot on the face
 

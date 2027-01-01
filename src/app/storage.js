@@ -114,10 +114,12 @@ export function normalizeProject(input,library){
   // budget. Keep that budget even for matching keys elsewhere in the file.
   const maps={}
   if(plain(ordinary.look)){
-    const {faceMap,lipMap,...look}=ordinary.look
+    const {faceMap,faceTone,lipMap,...look}=ordinary.look
     if(faceMap!=null)unpackFaceMap(faceMap)
+    if(faceTone!=null)unpackFaceMap(faceTone)
     validateLipLook(ordinary.look)
     if(faceMap!==undefined)maps.faceMap=faceMap
+    if(faceTone!==undefined)maps.faceTone=faceTone
     if(lipMap!==undefined)maps.lipMap=lipMap
     ordinary.look=look
   }

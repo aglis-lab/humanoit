@@ -42,16 +42,26 @@ export function projector({anchor:a,triangles},radial,snap=false){
     for(let i=0;i<src.length;i+=3){
       project(src,i,q,0)
       const u=(Math.floor(q[0])+w)%w,v=Math.max(0,Math.min(h-1,Math.floor(q[1])))
-      let best=-Infinity
-      for(const t of grid[v*w+u]){
+      let best=-Infinity,inner=-Infinity
+      const cell=grid[v*w+u],hit=t=>{
         let x=q[0]-t.u
         if(radial)x-=w*Math.round(x/w)
-        const y=q[1]-t.v
-        const b=t.xx*x+t.xy*y,c=t.yx*x+t.yy*y,d=1-b-c
+        const y=q[1]-t.v,b=t.xx*x+t.xy*y,c=t.yx*x+t.yy*y,d=1-b-c
+        return [b,c,d,d*coords[t.x+2]+b*coords[t.y+2]+c*coords[t.z+2]]
+      }
+      // The innermost surface is the scalp, except at the jaw, where it is the
+      // lining of the mouth. A beard root stays on the skin it was placed on.
+      if(radial&&snap)for(const t of cell){
+        const [b,c,d,depth]=hit(t)
+        if(Math.min(b,c,d)>=-1e-6)inner=Math.max(inner,depth)
+      }
+      const outside=inner-q[2]>.015
+      for(const t of cell){
+        const [b,c,d,level]=hit(t)
         // Handle an occasional polar or clipping-boundary triangle by
         // choosing the nearest edge from the same projected cell.
         const penalty=Math.min(0,b,c,d)
-        const depth=d*coords[t.x+2]+b*coords[t.y+2]+c*coords[t.z+2]+penalty
+        const depth=(outside?-Math.abs(level-q[2]):level)+penalty
         if(depth<=best)continue
         best=depth
         ids[i]=t.x/3;ids[i+1]=t.y/3;ids[i+2]=t.z/3

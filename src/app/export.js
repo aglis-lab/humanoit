@@ -25,13 +25,16 @@ export function measurements(ctx){
     rows.push([row.group,row.label,row.unit,row.target,row.fitted,row.value,row.min,row.max,row.readOnly])
   return rows.map(r=>r.map(quote).join(',')).join('\r\n')+'\r\n'
 }
-export async function exportAsset(ctx,kind,save=download){
+// options.game applies to kind 'game': {triangles, hair, hiddenSkin, face}.
+// options.onTriangles receives the triangle report of a budgeted export,
+// options.onFace the exported face: 'anime' or 'native'.
+export async function exportAsset(ctx,kind,save=download,options={}){
   if(!isCharacterFile(kind)&&!['glb','obj','assembly','animation','game','csv','maps','faceMaps'].includes(kind))
     throw Error('Unsupported export format.')
   if(ctx.s.engine==='epic'&&kind!=='csv'&&!await confirmExport(kind))return false
   const studio=ctx.stage?.figure?.studio
   if(!await confirmHairExport(exportGroom(ctx.s.look,studio,kind),studio?.asset,studio?.assetId))return false
-  const run=()=>ctx.eyes ? ctx.eyes.still(()=>exportStill(ctx,kind,save)) : exportStill(ctx,kind,save)
+  const run=()=>ctx.eyes ? ctx.eyes.still(()=>exportStill(ctx,kind,save,options)) : exportStill(ctx,kind,save,options)
   const inspecting=ctx.model?.head?.inspectTeeth||ctx.drawnDentalPose
   try{
     if(inspecting){ctx.suspendDental=true;ctx.draw()}
@@ -40,7 +43,14 @@ export async function exportAsset(ctx,kind,save=download){
     if(inspecting){ctx.suspendDental=false;ctx.draw();ctx.repaint()}
   }
 }
-async function exportStill(ctx,kind,download){
+export function triangleNote(lod){
+  const n=v=>v.toLocaleString('en')
+  const dropped=lod.removed.length?' Dropped '+[...new Set(lod.removed.map(r=>roleNames[r.role]??r.role))].join(', ')+'.':''
+  const hidden=lod.hiddenSkin?' Removed '+n(lod.hiddenSkin)+' triangles of skin under clothing.':''
+  return 'Game-ready GLB · '+n(lod.trianglesAfter)+' triangles, budget '+n(lod.min)+'–'+n(lod.max)+'.'+dropped+hidden
+}
+const roleNames={brows:'brow hairs',overlay:'eye overlays',lashes:'eyelash cards',nails:'nail plates',mouth:'teeth and tongue'}
+async function exportStill(ctx,kind,download,options={}){
   const {s}=ctx
   const name=slug(s.name)
   const clothing=s.look.clothing!==false&&(s.wardrobe?.items.some(item=>item.visible!==false)||
@@ -50,10 +60,19 @@ async function exportStill(ctx,kind,download){
   const animationReport=report=>{animation=report}
   if(kind==='animation'||kind==='game'){
     const {exportAnimation,exportGame}=await import('../rig/local.js')
-    const write=kind==='game'?exportGame:exportAnimation
-    const bytes=await write(ctx,name,animationReport)
-    if(clothing)ctx.notify(wardrobeNote(animation)+(animation.included.length?' Live cloth and skin response stay in Humanoit.':''))
-    return download(bytes,name+'-'+kind+'.glb','model/gltf-binary')
+    let lod,face
+    const bytes=kind==='game'?await exportGame(ctx,name,animationReport,{...options.game,
+      onTriangles:report=>{lod=report},onFace:used=>{face=used}}):
+      await exportAnimation(ctx,name,animationReport)
+    const notes=[]
+    if(lod)notes.push(triangleNote(lod))
+    if(face==='anime')notes.push('Anime face with flat skin and 12 expression shapes. Use a toon shader for its shading and outlines.')
+    if(clothing)notes.push(wardrobeNote(animation)+(animation.included.length?' Live cloth and skin response stay in Humanoit.':''))
+    if(notes.length)ctx.notify(notes.join(' '))
+    if(lod)options.onTriangles?.(lod)
+    if(face)options.onFace?.(face)
+    const suffix=lod?'-game-'+(lod.budget==='custom'?lod.max:lod.budget):'-'+kind
+    return download(bytes,name+suffix+'.glb','model/gltf-binary')
   }
   if(isCharacterFile(kind)){
     const file=await writeCharacterFile(ctx,kind)

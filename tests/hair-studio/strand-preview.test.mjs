@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {N,settings,validateGroom} from '../../src/hair-studio/curves.js'
+import {N,maxFibers,settings,validateGroom} from '../../src/hair-studio/curves.js'
 import {motionSettings} from '../../src/motion/preview-rest-settings.js'
 import {adaptiveStrands,canReduce} from '../../src/hair-studio/strand-preview.js'
 import {fractions} from '../../src/hair-studio/strand-spans.js'
 import {initialSpans,previewOrder,strandTransition} from '../../src/hair-studio/strand-preview-order.js'
-import {groups,firstFiber,spatialBend,movingBudget,portraitBudget} from '../../src/hair-studio/strand-budget.js'
+import {groups,firstFiber,spatialBend,movingBudget,portraitBudget,spanBudget} from '../../src/hair-studio/strand-budget.js'
 import {projectStrands,reduceStrands} from '../../src/hair-studio/strand-reduction.js'
 import {viewAxes,visibility} from '../../src/hair-studio/strand-visibility.js'
 import {strands} from '../../src/hair-studio/render.js'
@@ -42,6 +42,19 @@ test('adaptive display is reversible, validated and independent of the motion ca
     assert.deepEqual(motionSettings(edit),motionSettings(base))
   }
   assert.throws(()=>validateGroom({...base,adaptiveStrands:'true'},false))
+})
+
+test('twice the fibers get twice the spans and still address every knot',()=>{
+  const plan=initialSpans({out:new Float32Array(maxFibers*N*3),ids:new Uint16Array(maxFibers)})
+  assert.equal(plan.words.length/2,maxFibers*12)
+  assert.equal(spanBudget(1,true,maxFibers),2*spanBudget(1,true))
+  assert.ok(plan.words.length/2<=spanBudget(1,true,maxFibers))
+  const seen=new Set()
+  for(let j=0;j<plan.words.length;j+=2){
+    assert.equal(plan.words[j]>>>30,1)
+    seen.add(Math.floor(((plan.words[j]&(spatialBend-1))>>>10)/N))
+  }
+  assert.equal(seen.size,maxFibers)
 })
 
 test('the initial draw covers every imported fiber from root to tip within 500k triangles',()=>{

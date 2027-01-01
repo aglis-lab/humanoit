@@ -11,6 +11,7 @@ import {createPoser} from '../posing/index.js'
 import {normals} from '../math/mesh.js'
 import {facePlayer} from './face-player.js'
 import {digitControls} from '../extremities/controls.js'
+import {applyLowerLeg,finishKnees} from '../extremities/lower-leg.js'
 import {createRetargeter} from './retarget.js'
 
 export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true,captureLocal=false,ground=!clip.external,retargeter=createRetargeter}={}){
@@ -41,7 +42,17 @@ export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true
       const options={channels:d,clearance:false,ground,captureLocal,correctives:s.correctives,detail:s.custom?s.detail:null}
       const result=capture?capture(keys,rest,d,options):rig(rest,'a',options)
       physics?.apply(result,time,seek)
+      // Optional, normalised contact cues, one per foot, separate from
+      // support. Do not retain a cue on a reused poser buffer.
       current={...model,...result,seated:!!seated,planted:clip.planted,rightToe:clip.rightToe,rest,restPositions:rest.positions,head:rest.head}
+      if(keys.footImpacts)current.footImpacts=keys.footImpacts
+      // Face playback can replace the head buffers every sample. The lower
+      // leg fit belongs to the identity, not the current expression.
+      const calfMotion=applyLowerLeg(body,model.rest,current,s.digits,result.footLoads,
+        result.footPressure,{time,previous:seek?null:frame?.calfMotion,replay:!seek&&time===at,settings:s.dynamics})
+      if(calfMotion)current.calfMotion=calfMotion
+      capture?.contact?.(current)
+      current.kneeFold=finishKnees(body,model.rest,current,s.digits)
       if(keys.stance!=null)current.stance=keys.stance
       if(keys.pupil!=null)current.pupil=keys.pupil
     }else current=surface?{...model,...surface}:model

@@ -26,13 +26,33 @@ export function faceControls(ctx,state,model,views,scope){
       'glabellaDepth','foreheadPlane','dorsum','supratip','tipRound','tipLift','tipBase','noseBase',
       'nasalDrop','septum','philtrumSlope','upperRoll','lowerRoll'])extra.add(key)
   }
+  // Strongly damp localized jaw/chin bone-carving sliders so 2D landmark noise
+  // cannot produce square/blocky jaws or opposing +/-100 slider cancellations.
+  const tight=new Set([
+    'jawBorder','angleSpan','gonialAngle','chinSquare','chinRise','chinFloor','underJaw',
+    'mandibleBow','boneRamus','boneAngle','boneSpan','boneBody','submentalPad','submentalCurve',
+    'throatSet','neckJunction','ramusHeight','ramusLean','jowlPad','masseter','preJaw',
+    'browInnerY','lipSpan','lowerEdge','upperEdge','sealArc','lipCornerTaper'
+  ])
+  const readAbs=p=>{
+    if(p.shape)return state.head.values?.[p.key]??0
+    const l=state.head.anatomy?.left?.[p.key]??0,r=state.head.anatomy?.right?.[p.key]??0
+    return .5*(l+r)
+  }
   const params=sliders(state.head).filter(p=>{
     if(scope==='eyes'&&p.region!=='Eyes'||scope==='mouth'&&p.region!=='Mouth')return false
     if(!front&&/width|span|space|eyeTilt|taper/i.test(p.key))return false
     if(!profile&&/Depth|Projection|jawSet|bridge/.test(p.key))return false
     return p.shape||extra.has(p.key)
-  }).map(p=>({...p,lo:Math.max(-55,p.lo),hi:Math.min(55,p.hi)}))
-  return {params,probe:5,penalty:.004,iterations:5,quantum:1,
+  }).map(p=>{
+    const cur=readAbs(p)
+    const cap=p.shape?72:tight.has(p.key)?26:46
+    const absLo=Math.max(-cap-cur,p.lo),absHi=Math.min(cap-cur,p.hi)
+    // Always allow moving back toward neutral if already outside the cap.
+    const lo=Math.min(0,Math.max(-55,absLo)),hi=Math.max(0,Math.min(55,absHi))
+    return {...p,lo,hi,base:cur,weight:p.shape?1:tight.has(p.key)?5.5:2.8}
+  })
+  return {params,base:params.map(p=>p.base),weights:params.map(p=>p.weight),probe:5,penalty:.028,iterations:5,quantum:1,
     change:x=>({...state,head:adjusted(state.head,params,x)}),
     valid:(s,m)=>!pins.some(i=>displaced(start,m.head.anchor,i))&&
       !folded(ctx.body.triangles,start,m.head.anchor)&&safe(s.head)}

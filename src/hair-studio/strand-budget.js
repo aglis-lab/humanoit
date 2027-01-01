@@ -1,5 +1,7 @@
 // Each instance is a two-triangle strip. The address uses 19 knot bits
 // and 10 phase/length bits. Bit 30 selects a view-independent 3D bend.
+// The budgets are for 20,000 fibers. Denser hair needs its share of spans.
+export const budgetShare=count=>Math.max(1,count/20000)
 export const portraitBudget=149000,movingBudget=249000
 export const spatialBend=1<<30,groups=256
 export const pixelsPerMetre=1750
@@ -23,8 +25,8 @@ export function swapOrigin(a,b){
 export function strandScale(density){
   return Math.max(.28,Math.min(2.4,density/pixelsPerMetre))
 }
-export function spanBudget(scale,moving){
+export function spanBudget(scale,moving,count=20000){
   const base=moving?movingBudget:portraitBudget
-  return Math.min(movingBudget,Math.round(base*Math.pow(scale,.58)))
+  return Math.round(budgetShare(count)*Math.min(movingBudget,Math.round(base*Math.pow(scale,.58))))
 }
 export function sameScale(a,b){return Math.max(a,b)<=1.18*Math.min(a,b)}

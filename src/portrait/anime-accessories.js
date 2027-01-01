@@ -17,6 +17,13 @@ export function eyeMount(positions,rig){
     .setPosition(seat).multiply(new Matrix4().makeTranslation(-bridge.x,-bridge.y,-bridge.z))
 }
 
+// The change in world space that moves a source fit onto the illustrated
+// head: into head space, through the mount, and back out again.
+export function eyewearTransform(rig,mount,out=new Matrix4(),inverse=new Matrix4()){
+  const basis=rig.group.matrixWorld
+  return out.copy(basis).multiply(mount).multiply(inverse.copy(basis).invert())
+}
+
 // The mesh already carries the posed source fit. Apply only the difference
 // in head space for this draw. Do not move the garment's vertices, local
 // transform, contact surfaces, picking geometry or export.
@@ -36,8 +43,7 @@ export function eyeAccessories(rig){
       previous=rest
     }
     if(!mount)return
-    const basis=rig.group.matrixWorld
-    transform.copy(basis).multiply(mount).multiply(inverse.copy(basis).invert())
+    eyewearTransform(rig,mount,transform,inverse)
     for(const mesh of meshes){
       saved.push({mesh,world:mesh.matrixWorld})
       mesh.matrixWorld=new Matrix4().multiplyMatrices(transform,mesh.matrixWorld)

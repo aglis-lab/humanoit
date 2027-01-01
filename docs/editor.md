@@ -6,9 +6,11 @@ Start with [Run locally](../README.md#run-locally). This walkthrough uses the Pe
 
 Humanoit opens in a browser tab. A second program, Companion, prepares the files the editor needs on your computer. The tab waits for Companion before displaying the character.
 
+One tab per browser profile can hold the editor. Opening another tab moves the editor there. The earlier tab shows **Use here** to take it back. A tab with unsaved work or a running task keeps the editor, and the new tab asks you to finish or save first.
+
 If you see **Allow access to Companion**, click **Request access** and choose **Allow** in the browser prompt. This lets the site find Companion on your computer. You’ll approve the connection separately.
 
-1. In the startup window, review **Show command** and run the displayed command in Terminal or PowerShell. **Copy AI instructions** gives the same setup task to a local assistant that can run commands. Leave Companion running.
+1. From a source checkout, `npm run dev` already runs Companion, so continue with step 2. Otherwise, in the startup window, review **Show command** and run the displayed command in Terminal or PowerShell. **Copy AI instructions** gives the same setup task to a local assistant that can run commands. Leave Companion running.
 2. When the status changes to **Companion is running**, choose **Connect**. In the approval window check that the address matches your editor tab before choosing **Allow connection**. Only approve an editor you trust.
 3. Review the file list and terms, then choose **Download**. Companion verifies each package and prepares the character locally. If the transfer stops, choose **Download** again to reuse the verified files.
 
@@ -61,6 +63,12 @@ The editor applies a preset’s recommended fill when you choose it. Change it a
 
 Use **Anime face rig** in the viewport settings to switch between the illustrated and standard head within Anime. The illustrated head and grouped hair are preview effects. **Export → Viewport image** captures the visible style. Mesh exports use the underlying character geometry and native head.
 
+### Keep a gaze point while posing
+
+Under **Eyes → Motion → World target**, enter X, Y and Z in centimetres in the character's scene (Y up), or copy the current camera position once. Choose **Hold target**. Orbit the camera or turn the head in **Pose**: the point stays put. Static body and pose edits re-aim the eyes on release. Change coordinates and choose **Update target** to move it.
+
+The two eyes share an approximate direction, not separate near-focus angles. The panel reports travel limits; if a pose puts the point behind the face, the last gaze stays in place. **Release** keeps that expression. Editing gaze manually, undoing or loading a project releases the point. Only the ordinary eye pose is saved. Idle and cursor motion remain independent preview effects.
+
 ## Shape a face in three views
 
 Choose **Hair → Hairstyle → Shadow Blonde · Layered Waves** and preview **Smile** in **Face → Expression**. Open **Face → Precision → Points → Contour**. Select **Upper cheek · L** with **Mirror** on, then drag the point. Hold <kbd>Shift</kbd> to adjust depth. Keep the camera still and switch shading below the viewport.
@@ -81,6 +89,12 @@ Each stroke is one **Undo** step. Press <kbd>Esc</kbd> during a stroke to cancel
 
 The brush edits the neutral face beneath expressions. It respects pinned points and protects the lip opening, eyelids and neck attachment. The edits travel with the project and face preset. Save normally after checking the surface in **Clay** and **Studio**.
 
+## Hold a limb against a surface
+
+In **Pose → Skeleton → Support locks**, choose a hand, knee or foot and the side of a horizontal or vertical plane. Leave the level blank to hold its current skin contact, or enter a model coordinate in millimetres. Choose **Hold on plane**. A new lock on the same limb replaces the previous one.
+
+After a pose gesture the solver adjusts joint angles without stretching bones. The limb can slide along the plane. Check the remaining error: the floor, joint reach and other supports may prevent an exact fit. These temporary locks are for pose editing, not playback. **Release all** keeps the resulting pose. Resetting or switching poses, undo and reopening a project clear the locks. Only the resulting pose is saved.
+
 ## Fit a pair of hands
 
 On a character using the installed character package, open **Hands → Shape → Hand identity**. Choose **Tapered almond** on one side or both. Turn on **Include finger pose** to transfer the gesture too. To inspect the paired pose under its own lighting, choose **Open crossed hands study**. The editor keeps your current project open and adds a new Petite project tab. A standard camera view leaves the portrait crop.
@@ -92,6 +106,45 @@ On a character using the installed character package, open **Hands → Shape →
 5. After changing the pose or free edge, use **Hands → Measure → Check nail overlap**. This checks raised plates against one another and the character's skin, excluding each plate's own finger. It reports intersections in the current pose and leaves the geometry unchanged.
 
 **Save current** in the hand library stores a reusable identity on this site. Use **Save project** to keep the arms, camera, light rig and complexion with the hands. The optional Soft Porcelain skin is installed separately through **Settings → Integrations → Packages**.
+
+## Check a pose for contact
+
+In **Pose → Skeleton → Contact inspector**, pick a hand, forearm, thigh or foot. Check against a horizontal support (height in millimetres above the floor) or another region. Enable **Recheck after pose edits** to repeat the check on release. It measures the posed skin, not clothing or a motion preview, and never moves the character.
+
+The support reading uses the lowest point. Region checks use skin weights to select patches, test triangle crossings and sample vertex-to-face distances on both sides. A gap can overestimate edge-to-edge clearance. Overlap is an estimate near the surface, not how far to move a whole limb. A crossing can have no measurable vertex depth. Check the pose from the side too.
+
+## Inspect the lower leg
+
+With the character package installed, open **Feet → Shape → Lower leg**. The settings are per side. All edits start at zero, preserving the original surface and material.
+
+1. In **Standing**, compare **Muscle bulk** with **Fat padding**. Bulk adds volume around the paired heads and the exposed flanks of soleus. Padding adds a smoother cover without enlarging the muscles. Both edit the fitted rest shape; neither measures a body fat percentage. Try matching the widest circumference, then compare the taper above the ankle.
+2. Hold bulk and padding fixed. Increase **Medial head length** or **Lateral head length** to extend just the inner or outer gastrocnemius belly towards the ankle. Compare both at −100 and +100, then vary only **Soleus junction height**. A higher junction leaves a longer free Achilles below soleus. Neither the origins at the knee nor the heel insertion move. Signed slider values are relative edits, not centimetres or percentages of muscle length.
+3. Adjust **Calf contours** to see the two heads at different heights and the sides of the soleus. Use **Shin muscles** for the front and outer side, and **Achilles transition** for the ridge and channels above the heel.
+4. Turn up **Muscle response**. Play **Heel raise** and **Weight shift** under **Test motion**. Compare 0% and 100% at the same frame. This control changes the surface with ankle pitch, knee bend, support and the estimated change in length of the calf paths. The added cover softens the visible relief without reducing the drive to the underlying muscles.
+5. Play **Sit on heels**. Scrub from high kneeling to the bottom at 2 s, then back up. Both the thigh and the calf flatten and widen. Compare different calf widths, then toggle **Brace calves** at the same weight. Bracing doubles the stiffness assigned to the muscle, not the passive cover or the heel. The toggle belongs to this preview, not to the saved character.
+6. At the same weight compare **Tissue stiffness** at −50%, 0% and +80% (0.5×, 1× and 1.8×). More stiffness shifts indentation from calf to thigh. The difference fades in deep compression rather than letting a soft calf collapse. The same setting speeds up recoil on landing when **Muscle response** is enabled. It changes neither resting size nor the activation cue. The multiplier is relative to the animation model, not a measured modulus.
+
+This test fits the ankle and instep to the floor and estimates vertical support from overlapping projected skin triangles on both legs. The load readout separates thigh–calf from seat–heel contact. The remaining load is not an internal knee force. The clip stops lowering at force balance or the bend limit; it does not force the pelvis onto the heels. **Dynamics** weight and gravity scale a nominal 70 kg load. This symmetric, quasi-static preview does not model impact, joint moments or measured tissue properties. It does not change arbitrary imported clips.
+
+During continuous playback, lowering under load and pushing up give different responses at the same knee angle. Try a clip with an airborne phase and a landing. The calf briefly shifts towards the ankle and rebounds as support returns. Fast extension in the air can tense the calf, but a target hit needs a separate contact cue from the sampler (`footImpacts`, left and right, 0–1). This does not detect external targets. A small fullness cue builds with repeated work and fades at rest; it does not simulate circulation.
+
+Seeking in a live solve, crossing a loop cut or skipping more than 120 ms starts a fresh response. Baked previews replay their recorded response rather than integrating while you scrub.
+
+Choose **Calf** beside **Test motion** to inspect the fitted structures during playback. Use **Rear**, select a gastrocnemius head and toggle **Isolate**, or hide **Muscles** to trace the wide aponeurosis into the narrow Achilles tendon at the heel. Both heads and the deeper soleus follow the same curved interface. The fibre markings are illustrative and disappear in scalar views. **Pivots** marks the native knee and ankle. Close the inspector with **Esc**.
+
+Set **Muscle response** to 100%, pause **Heel raise** at 2 s and choose **Skin response**. The map shows the magnitude of the radial displacement from the two gastrocnemius heads and soleus (0–4+ mm). The legend reports the peak without clipping. Compare with 0% on the same side. It excludes joint motion, static contours, inertia along the shin and contact corrections. This is not a pressure map.
+
+The pose solver fits three internal muscle shapes to each leg. When a region shortens, its cross section grows. The surrounding skin follows the change in radius, with a correction for uneven triangle areas to limit net inflation. In deep flexion the skin behind the knee slides around the crease. Only connected neighbours are smoothed, not the adjacent surface of the thigh. This runs without opening the inspector or downloading an atlas.
+
+**Path Δ** estimates how much the selected head’s path to the heel has changed since the fitted rest pose. Negative means shorter. Select the Achilles tendon to see separate heel and forefoot pressure peaks when a plantar field is available. These are relative peaks, not fractions that add up to 100%. Without a pressure field, the response uses the leg load or, if that is unavailable, proximity to the floor.
+
+The calf view works without Footsie 2. By default it fits procedural sections to the character. For the **BodyParts3D** view, install **Lower leg anatomy** in [Packages](packages.md), then reopen **Calf**. This does not change the character’s surface, controls or saved project.
+
+The atlas fits 45 surfaces to the selected leg: 30 bone surfaces from the distal femur to the toes, 14 muscle surfaces including both gastrocnemius heads, and the Achilles tendon. The right side uses a mirrored source. The exposed Achilles runs from a fixed landmark on the fitted heel bone to the moving junction below the two heads. Its sheet is constrained between soleus and the skin. The visible span changes with flexion; it does not represent the entire intramuscular aponeurosis or a volume-preserving tendon. Bones are rigid after fitting; superficial tissue follows the moving skin and the calf’s existing load signals. **Activation** shows relative drive independent of the surface sliders. **Thickness** estimates skin cover from radial sections and nearby surface samples where available. These are animation guides, not measurements of individual anatomy, tendon strain or muscle force. Extreme joint angles can still produce overlaps.
+
+With the atlas installed, both gastrocnemius heads and the soleus share a sliding interface bounded by the posed skin and bones. The inspector rebuilds closed surfaces from ordered sections so a compressed fold does not turn the triangles through each other. **Tissue shift** shows the absolute change in surface depth along the shin’s front–back axis since fitting (0–40+ mm), not contact force. Gray structures are outside this solve.
+
+Select a participating muscle for **Slide** (mean travel along the shin, positive toward the knee) and **Volume** (enclosed surface volume relative to its own fitted rest). When space runs out, volume can drift rather than forcing the muscle through its neighbours. The detailed atlas and the skin share the same muscle motion. The optional atlas is not a second physics pass on the character, nor does it solve contact between every pair of structures.
 
 ## Paint a streak of color
 
@@ -116,16 +169,79 @@ Humanoit keeps up to 512 MiB of assembled standing previews and 160 MiB of nativ
 
 </details>
 
+## Transfer a pose to another body
+
+In **Pose → Preview → Transfer pose**, choose **Copy pose** on an editable static pose. Open another body in the same editor and choose **Fit to this body**. Undo restores the previous pose. The temporary clipboard lasts until you clear it or reload the page. It copies pose controls, not the source character's face, digit shape or wardrobe.
+
+The fit tracks the closest hand contact within 8 mm of the torso or thighs and feet within 8 mm of the floor. A material point can move with the receiving surface. The reported error combines those anchors; it is not a check for all overlaps. Inspect fingers and both profiles. It does not transfer captured rig offsets, solve fabric or match another character in the scene.
+
 ## Save, rig and export
 
 Use **Save As** to choose a project folder and keep an editable copy before building a rig. The last save becomes the reset point for the project. Use another **Save As** to keep two variations.
 
 - **A posed character for another viewer** — Choose **Export → Rigged model** for a GLB with the visible outfit. The exported mesh keeps the posed fit. Live cloth simulation stays in the editor.
 - **A character with motion** — In **Pose → Rigging**, choose **Build rig**. Shape editing locks while the rig is attached. Choose **Portable · 4 weights** for standard Three.js playback. Under **GLB motion**, select a clip and set its range or choose **Use full clip**, then **Export animation rig**. Choose **Remove rig** to edit proportions again.
+- **A game character in a triangle range** — Choose **Export → Game-ready GLB**, then pick a **Triangle budget**. See [game exports in a triangle range](#game-exports-in-a-triangle-range).
 - **Surface detail** — Choose **Export → Material maps** for face and body PNGs or **Face textures** for the face alone. **Surface model** exports OBJ geometry only.
 - **A still image** — Frame the shot, choose the shading mode and click the camera icon above the viewport. **Export → Viewport image** produces the same PNG.
 
 An editable project can include local assets. Review the [component terms](../LICENSES.md) before sharing one.
+
+### Game exports in a triangle range
+
+**Game-ready GLB** writes a neutral A-pose with 52 Mixamo bones and 51 facial shapes. **Triangle budget** fits the whole file, including clothing, hair, eyes and teeth, into a range:
+
+| Budget | Triangles | Typical use |
+| --- | --- | --- |
+| Full detail | No reduction | Offline rendering |
+| Hero | 20,000–30,000 | Close-ups and cutscenes |
+| Standard | 12,000–20,000 | Third-person player character |
+| Low | 7,000–12,000 | Party members and NPCs |
+| Mobile | 4,000–7,000 | Mobile, VR and stylized games |
+| Tiny | 2,000–4,000 | Crowds and distant LOD |
+
+The export aims near the top of the range. It removes parts in about the same order as MetaHuman's own levels:
+
+- every budget drops the individual brow hairs, which are about 15,000 triangles. The painted brow fill in the face texture remains.
+- Standard and below drop the eye shell and tear film.
+- Mobile and below also drop the eyelash cards and nail plates.
+- Tiny also drops the teeth and tongue.
+
+**Remove skin under opaque clothing** deletes body triangles that rays along the normal find covered by an opaque layer within 6 cm. A band two rings wide stays at hems, cuffs and necklines. The face and hands always keep their skin. Sheer, lace, alpha-tested and transparent layers hide nothing.
+
+The rest of the budget goes to the body, clothing and hair in fixed shares. Within the body, the face keeps the most density, then the hands. Expression motion, normals and UV seams steer the reduction, so lips and lids keep more edges. Skin weights, UVs, normals and expression shapes follow the remaining vertices, and the export reuses the original textures.
+
+### Previewing a triangle budget in the viewport
+
+The **Viewport triangles** menu in the bar below the viewport (the triangle icon) shows the character at one of the same budgets while you work. Its label shows the triangles drawn. Hover over it for the count before reduction and the range.
+
+The preview uses the export's shares, face and hand density and dropped parts. Sculpting, posing, cloth and expressions keep moving the reduced surface live. When clothing, hair or tears change the mesh, the viewport draws full detail for a moment and then reduces again. After a large edit, the reduction refines once the shape stops changing. **Wireframe** shows the reduced triangles.
+
+Only the viewport draw changes. Picking, sculpting, simulation, stills and every export keep the full mesh. The preview is close to the export, not identical to it:
+
+- skin under clothing is not removed.
+- the hair shell is not substituted.
+- the export first reduces the skeleton to a neutral A-pose rig.
+
+Check an exact count with **Export → Game-ready GLB**. The choice lasts for the session and is not saved with the project.
+
+### Anime face in game exports
+
+With **Anime face rig** on, **Game-ready GLB** shows a **Face** choice. **Anime face rig** (the default) replaces the MetaHuman head with the illustrated head you see in the viewport. **MetaHuman face** exports the realistic head with its 51 shapes, as other exports do.
+
+The illustrated head is built for a toon shader in your engine:
+
+- **Skin** is one flat colour, matched to the body. Its normals follow the smooth volumes the viewport lights, so nose and lips cast no stray shadows. The `Anime skin` material lists the viewport's lit and shadow tones in its extras (`toon.lit`, `toon.shade`) for a two-tone shader such as MToon.
+- **Eyes, lashes and brows** are thin unlit layers over the skin, with the iris baked into a small texture. **Mouth, nose and blush** are opaque layers lit like the skin, with the skin colour baked around them, so they show no edge in any viewer or engine. Nothing in the head is transparent. The neck blends from the body colour at the cut to the head.
+- **Expressions** use 12 ARKit names: `eyeBlinkLeft`, `eyeBlinkRight`, `eyeSquintLeft`, `eyeSquintRight`, `browInnerUp`, `browOuterUpLeft`, `browOuterUpRight`, `jawOpen`, `mouthSmileLeft`, `mouthSmileRight`, `mouthPucker` and `mouthFunnel`. Shapes add up. Lid skin closes over the iris, so a blink never squeezes it.
+- **Gaze** moves the texture of the `Anime left eye` and `Anime right eye` materials. `extras.ultrahuman.animeFace.gaze` lists the texture offset per unit of gaze. Drive it through the material offset or `KHR_texture_transform`.
+- **Outlines and painted shading** stay in Humanoit. Add them with your engine's toon shader.
+
+A triangle budget draws the line work with fewer samples and simplifies the head like any other part. It then seats the line work on the reduced head again, so no facet shows through. Eyewear moves onto the illustrated head as it does in the viewport.
+
+For **Hair**, **Automatic** switches to **Solid shell** when the fitted cards would not fit their share. The shell is the opaque game volume with baked strand streaks. It needs no alpha sorting and suits stylized characters. **Hair cards** keeps the cards, which thin out at small budgets.
+
+The file is named after the budget, for example `Name-game-mobile.glb`, and the status line reports the final count. If the parts cannot fit, nothing is written and the message lists each part's count. Choose a larger budget, a simpler outfit or the shell. Normal maps are not re-baked from the full mesh. Check silhouettes, fingers and expression shapes in the target engine. Viewport-only looks such as the Anime face rig are not exported. See the [stylization guide](../skills/humanoit-stylization/SKILL.md#review-in-the-requested-style).
 
 ## Settings and optional tools
 

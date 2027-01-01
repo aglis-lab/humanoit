@@ -15,7 +15,9 @@ const handlers={
   garmentImport:()=>import('./garment-import.js'),
   garmentBake:()=>import('./garment-bake.js'),
   headfit:()=>import('./headfit.js'),
-  fit:()=>import('./fit.js')
+  fit:()=>import('./fit.js'),
+  reference:()=>import('./reference.js'),
+  views:()=>import('./views.js')
 }
 const fitCleanups=new Set()
 export function clearPendingFit(ctx){for(const cleanup of fitCleanups)cleanup(ctx)}
@@ -40,7 +42,8 @@ export function runEditorCommand(ctx,access,name,input,options={}){
   const grant=permission(name,parsed.data)
   if(grant!=='inspect'){
     if(access!=='control')throw new CommandError('Inspect only. Ask the user to check Allow editor control in Settings → Integrations → AI assistant (MCP), then close Settings.')
-    if((grant==='capture'||name==='humanoit_head_overview')&&!options.capture)throw new CommandError('Ask the user to allow viewport captures in MCP settings.')
+    if((grant==='capture'||name==='humanoit_head_overview'||name==='humanoit_verify_head'||
+      name==='humanoit_fit_head'&&parsed.data.intensive)&&!options.capture)throw new CommandError('Ask the user to allow viewport captures in MCP settings.')
     const scan=name==='humanoit_wizard_update'&&parsed.data.event.type==='scan'
     if((grant==='files'||scan)&&!options.files)throw new CommandError('Ask the user to allow project files in MCP settings.')
     if(reason)throw new CommandError(reason)
@@ -64,7 +67,7 @@ export function runEditorCommand(ctx,access,name,input,options={}){
     return load().then(async module=>{
       guard()
       if(module.cleanup)fitCleanups.add(module.cleanup)
-      const result=await module.run(ctx,name,parsed.data,{signal,progress,guard,files:options.files,transfer:options.transfer})
+      const result=await module.run(ctx,name,parsed.data,{signal,progress,guard,files:options.files,capture:options.capture,transfer:options.transfer})
       signal.throwIfAborted()
       return tool.outputSchema.parse(result)
     })

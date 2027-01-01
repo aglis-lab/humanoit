@@ -1,4 +1,5 @@
 import {launcher,saveAs,unsavedChanges} from './nixie/project-dialogs.js'
+import {setBusyCheck} from '../platform/web/handover.js'
 import {bundle,readProject,listProjects,rememberSavedProject,normalizeProject,saveOutfit,forkProjectHistory} from './storage.js'
 import {engineFor,openPreset} from './runtime.js'
 import {resetPoint} from './reset.js'
@@ -276,11 +277,17 @@ export function projectWorkspace(ctx){
       if(session.parked?.origin.id===id)Object.assign(session.parked.origin,{id:undefined,updated:undefined})
     }
   }
-  window.addEventListener('beforeunload',e=>{
-    if(leaving)return
+  // Unsaved edits, a pending rename, previews and drafts would be lost by
+  // leaving the page, or by handing the workspace to another tab.
+  function unsaved(){
     const input=document.activeElement
     const renaming=input?.matches('.project-name')&&input.value.trim()&&input.value.trim()!==ctx.s.name
-    if(dirty()||renaming||ctx.hairPreview||ctx.clothing.hasDraft()||sessions.some(s=>s.parked?.modified)){e.preventDefault();e.returnValue=true}
+    return !!(dirty()||renaming||ctx.hairPreview||ctx.clothing.hasDraft()||sessions.some(s=>s.parked?.modified))
+  }
+  setBusyCheck(()=>!leaving&&(unsaved()||!!ctx.loading))
+  window.addEventListener('beforeunload',e=>{
+    if(leaving)return
+    if(unsaved()){e.preventDefault();e.returnValue=true}
   })
   return {get folderId(){return projectStore.id},show,close,save,saveProject,guard,fresh,mark,remember,dirty,recovery,projects,switchTo,open,activate,forget}
 }

@@ -11,9 +11,10 @@ const shape=z.strictObject({
 }).partial()
 const finish=shape.extend({
   width:z.number().min(30).max(210),coverage:z.number().min(0).max(150),
-  density:z.int().min(1).max(20000),clump:percent,frizz:percent,gloss:percent,roots:percent,tips:percent,
+  density:z.int().min(1).max(40000),clump:percent,frizz:percent,gloss:percent,roots:percent,tips:percent,
+  renderMode:z.enum(['hybrid','strands']),
   strandDetail:z.boolean(),strandDepth:percent,strandChroma:percent,tipFullness:percent,
-  rootFade:z.number().min(0).max(24),rootLength:z.number().min(0).max(120),
+  rootFade:z.number().min(0).max(24),scalpTint:percent,streaks:z.number().min(0).max(250),rootLength:z.number().min(0).max(120),
   rootFeather:z.number().min(1).max(80),rootColor:color
 }).partial()
 const current=z.strictObject({

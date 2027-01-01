@@ -13,7 +13,7 @@ import {applyRecommendedFill} from './preview-styles.js'
 const keys=[...new Set([
   ...eyeKeys,...appearanceControls.filter(c=>c.group!=='Nails').map(c=>c.id),
   ...skinControls.filter(c=>!c.id.startsWith('skinPatch')&&!['skinJoint','skinBodySpots','skinBodyDefinition','skinBodyTexture'].includes(c.id)).map(c=>c.id),
-  ...accents.map(c=>c.id),'skin','skinLibrary','skinSource','creatorSkin','creatorFinish','faceMap','lipMap',
+  ...accents.map(c=>c.id),'skin','skinLibrary','skinSource','creatorSkin','creatorFinish','faceMap','faceTone','lipMap',
   'creatorLashes','creatorDental','creatorMakeup','makeupBase','animeFace'
 ])]
 const lights=['light','lightAngle','keyElevation','keyPower','keyShadow','keyWarmth','fillPower','edgePower','ambientPower','exposure',

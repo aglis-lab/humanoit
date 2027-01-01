@@ -321,3 +321,20 @@ if(process.env.HAIR_BROWSER==='1')test('broad light filters distant hair under t
   assert.ok(result.under<result.above*.4)
   assert.ok(result.rimUnder<result.rimAbove*.4)
 })
+
+test('photo hair draws its solid strand cores again with depth, presets do not',t=>{
+  const count=4,groom={...settings('custom'),density:count,strandDetail:true},out=new Float32Array(count*stride)
+  for(let f=0;f<count;f++)for(let j=0;j<N;j++)out.set([.002*f,1.68-.01*j,.09],f*stride+3*j)
+  const fibers={out,ids:new Uint16Array(count),shade:new Float32Array(count).fill(1)}
+  const plain=strands({wispStart:1},{out:out.slice(0,stride)},groom,null,fibers)
+  const photo=strands({wispStart:1},{out:out.slice(0,stride)},groom,null,{...fibers,tones:new Uint8Array(count*N).fill(128)})
+  t.after(()=>{plain.dispose();photo.dispose()})
+  assert.equal(plain.mesh.children.length,0)
+  const [core]=photo.mesh.children
+  assert.ok(core.material.depthWrite&&!photo.mesh.material.depthWrite)
+  assert.ok(core.renderOrder>photo.mesh.renderOrder)
+  assert.equal(core.geometry,photo.mesh.geometry)
+  assert.equal(core.material.uniforms,photo.mesh.material.uniforms)
+  photo.suspend();photo.resume()
+  assert.equal(core.geometry,photo.mesh.geometry)
+})

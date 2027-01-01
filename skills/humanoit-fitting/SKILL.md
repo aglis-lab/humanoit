@@ -35,6 +35,8 @@ For a new fit start with [the first ten minutes](references/first-pass.md). It g
 | Toes, arch, standing balance, heel or lift | [Feet](../humanoit-feet/SKILL.md). Include knees, sole and partial load. |
 | Clothing, footwear and accessories | [Clothing](../humanoit-clothing/SKILL.md). Check final contact and drape. |
 
+**Turnaround of one head.** With matching front, side, back and three-quarter views, start with `humanoit_load_views` and `humanoit_match_views`. Ask for tied-back front and profile views when hair hides the jaw or brows. Wear the final top before growing hair. Judge the returned sheet view by view. A run that improves the front can still damage the crown or nape, so look at the back after every hair pass.
+
 ## Run one repeatable comparison
 
 Use [the private measurement recipes](references/measure.md) for paired PNGs, gap widths, gradients, physical sections, coupled controls and expression sweeps. The [MCP guide](../../mcp/SKILL.md) covers permissions. Only use advertised tools.
@@ -44,6 +46,8 @@ Use [the private measurement recipes](references/measure.md) for paired PNGs, ga
 - A miss shared by distant features suggests camera, scale or pose. A miss in one moving joint suggests articulation. Inspect neutral anatomy separately. Toggle one suspect layer while keeping geometry fixed, then inspect a different angle with light fixed, then move the light alone. Confirm the diagnostic mode still draws the same geometry. A line that moves with lighting can still come from bad normals.
 - Choose one signed measurement for the defect and another for a feature that must stay put. Probe one native control on a copy. Read limits, units and locks via `humanoit_list_controls`. Restore the **whole checkpoint** between probes. Writing back a slider can leave a pin, detail layer or sculpt enabled. Use `expected` values in one small `humanoit_set_controls` batch. If an edit is uncertain, inspect before retrying.
 - When the effect is below repeatability, a protected neighbor regresses or the picture gets worse as the score improves, restore and change the hypothesis. Check control coverage and the actual draw path before adding any feature. Fix the smallest missing editable capability only when implementation is in scope.
+
+For a complete registered bald scan, follow [360° head verification](../humanoit-face/SKILL.md#verify-a-registered-head-through-360-degrees). Inspect both surface distance directions and the worst projected contour from the intensive fit. After edits, use `humanoit_verify_head` with the same overview ID. Separate scan agreement from identity and matched portrait review.
 
 ## Finish in the requested environment
 

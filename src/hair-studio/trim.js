@@ -37,8 +37,8 @@ export function cutBounds(asset){
 
 export function cutSource(asset,groom){
   const {src,fibers,links,follicleIds}=asset
-  if(groom.endHeight==null)return {src,fibers}
-  const paths=fibers.slice(),guides=src.slice()
+  if(groom.endHeight==null)return {src,fibers,...(asset.tones&&{tones:asset.tones})}
+  const paths=fibers.slice(),guides=src.slice(),tones=asset.tones?.slice()
   const {max}=cutBounds(asset)
   for(let i=0;i<links.length;i++){
     const p=i*stride,g=links[i]*stride
@@ -48,7 +48,7 @@ export function cutSource(asset,groom){
       const b=p+j*3+1
       if(paths[b]>=y)continue
       const a=paths[b-3],end=j-1+(a-y)/(a-paths[b])
-      shorten(paths,p,end)
+      shorten(paths,p,end,undefined,undefined,tones)
       // Guides are actual representatives. Match their path before trimming
       // so each one inherits exactly the variation of its source follicle.
       if(fibers[p]===src[g]&&fibers[p+1]===src[g+1]&&fibers[p+2]===src[g+2]&&
@@ -58,7 +58,7 @@ export function cutSource(asset,groom){
       break
     }
   }
-  return {src:guides,fibers:paths}
+  return {src:guides,fibers:paths,...(tones&&{tones})}
 }
 
 // Trim fitted paths, including shoulder bends. Retain every original knot
@@ -80,11 +80,11 @@ export function trimFibers(base,fibers,groom){
       for(let j=0;j<N;j++)times[i*N+j]=j
       continue
     }
-    shorten(out,p,end,times,fibers.widths)
+    shorten(out,p,end,times,fibers.widths,fibers.tones)
   }
 }
 
-function shorten(out,p,end,times,widths){
+function shorten(out,p,end,times,widths,tones){
   // Walk backwards so source points are still available for interpolation.
   const segments=Math.ceil(end),start=p/3
   for(let j=N-1;j>=0;j--){
@@ -92,9 +92,9 @@ function shorten(out,p,end,times,widths){
     const lo=Math.ceil(k*(N-1)/segments),hi=Math.ceil((k+1)*(N-1)/segments)
     const f=(j-lo)/(hi-lo)*Math.min(1,end-k)
     if(times)times[start+j]=k+f
-    if(widths){
+    for(const map of [widths,tones])if(map){
       const a=start+k
-      widths[start+j]=Math.round(widths[a]*(1-f)+widths[a+1]*f)
+      map[start+j]=Math.round(map[a]*(1-f)+map[a+1]*f)
     }
     for(let d=0;d<3;d++){
       const a=p+k*3+d

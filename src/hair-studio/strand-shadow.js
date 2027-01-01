@@ -201,28 +201,34 @@ vec3 strandVisibility(vec3 p,vec3 normal){
 const directional='getDirectionalLightInfo( directionalLight, directLight );'
 const lights=T.ShaderChunk.lights_fragment_begin.replace(directional,`${directional}
   #if UNROLLED_LOOP_INDEX == 0
-    directLight.color*=vStrandLight.x;
+    directLight.color*=vStrandLight.x*strandTone(vStrandLight.x);
   #elif UNROLLED_LOOP_INDEX == 1
-    directLight.color*=vStrandLight.y;
+    directLight.color*=vStrandLight.y*strandTone(vStrandLight.y);
   #elif UNROLLED_LOOP_INDEX == 2 && defined(STUDIO_PREVIEW)
-    directLight.color*=vStrandRim.x;
+    directLight.color*=vStrandRim.x*strandTone(vStrandRim.x);
   #elif UNROLLED_LOOP_INDEX == 3 && defined(STUDIO_PREVIEW)
-    directLight.color*=vStrandRim.y;
+    directLight.color*=vStrandRim.y*strandTone(vStrandRim.y);
   #else
-    directLight.color*=vStrandLight.z;
+    directLight.color*=vStrandLight.z*strandTone(vStrandLight.z);
   #endif
 `)
 
+// Light that slips through brown hair and skin arrives warm. Neutral shade beside
+// photographed hair looks like a smudge on the face.
+const tone=`
+uniform float strandWarm;
+vec3 strandTone(float v){return 1.+strandWarm*(1.-v)*vec3(.5,.06,-.12);}
+`
 function shadowShader(shader,uniforms,inactive){
   if(inactive==='strand-shadow-layers')shader.fragmentShader=shader.fragmentShader.replace('uniform float customBlend;','const float customBlend=0.;')
   if(inactive==='strand-shadow-makeup')shader.fragmentShader=shader.fragmentShader.replace('uniform bool makeupOn;','const bool makeupOn=false;')
   Object.assign(shader.uniforms,uniforms)
   shader.vertexShader=vertex+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
     vStrandLight=strandVisibility(mvPosition.xyz,transformedNormal);`)
-  shader.fragmentShader=visibility+shader.fragmentShader
+  shader.fragmentShader=visibility+tone+shader.fragmentShader
     .replace('#include <lights_fragment_begin>',lights)
     .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-      reflectedLight.indirectDiffuse*=vStrandLight.z;
+      reflectedLight.indirectDiffuse*=vStrandLight.z*strandTone(vStrandLight.z);
       reflectedLight.indirectSpecular*=vStrandLight.z;`)
 }
 
@@ -233,7 +239,8 @@ export function createStrandShadows(group,studio,surface){
   const uniforms={
     viewToStrand:{value:new T.Matrix4()},
     strandGrid:{value:new T.Vector4()},
-    strandDensity:{value:null}
+    strandDensity:{value:null},
+    strandWarm:{value:0}
   }
   const variants=materialVariants((shader,key)=>shadowShader(shader,uniforms,key))
   let moving,lastFit,lastVersion,lastOffsets,offsetVersion,lastSlots,textureLimit
@@ -291,6 +298,7 @@ export function createStrandShadows(group,studio,surface){
     const u=mesh.material.uniforms
     if(!u.extinction.value)return dispose()
     textureLimit=renderer.capabilities.maxTextures
+    uniforms.strandWarm.value=mesh.material.defines.FIBER_TONE?1:0
     uniforms.viewToStrand.value.copy(mesh.matrixWorld).invert().multiply(camera.matrixWorld)
     density(view)
     group.traverseVisible(bind)

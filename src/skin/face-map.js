@@ -2,6 +2,9 @@
 // the second is red chroma variation centered on 128. The third modulates
 // local roughness without writing any highlights into the pigment.
 export const mapSize=384
+// A second map holds the photo's skin color as a factor per channel. 128 leaves
+// the base color alone and the ends divide or multiply by about 2.5.
+export const toneRange=.916
 const bytes=mapSize*mapSize*3
 export function packFaceMap(data){
   if(data.length!==bytes)throw Error('Incorrect face map size')

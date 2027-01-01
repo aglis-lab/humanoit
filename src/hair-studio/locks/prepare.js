@@ -1,6 +1,6 @@
 const revision=5
 const pending=new Map()
-const fields=['out','ids','keys','holds','zones','sourceLocks','inner','wisps']
+const fields=['out','ids','keys','holds','zones','sourceLocks','inner','wisps','tones']
 const encoder=new TextEncoder()
 
 async function digest(bytes){

@@ -84,7 +84,24 @@ vec3 palette(float id){
   return .52+.45*cos(id*2.39996+vec3(0.,2.1,4.2));
 }
 `
+// Light and dark streaks measured in reference photos. Dark hair in a photo is
+// mostly shade, so it loses color as it dims.
+const photoTone=`
+#ifdef PHOTO_TONE
+uniform sampler2D fiberTone,lockTone;
+uniform float streaks;
+vec3 streaked(vec3 c,float tone){
+  float s=pow(max(.02,tone*255./128.),streaks);
+  s=s>1.6?1.6+(s-1.6)/(1.+.35*(s-1.6)):s;
+  float y=dot(c,vec3(.2126,.7152,.0722)),on=min(1.,streaks);
+  // Locks brighter than the rest are shining, and shine has little dye in it.
+  vec3 deep=mix(c,vec3(y)*vec3(1.12,.98,.9),.42*on*(1.-min(s,1.)))*min(s,1.);
+  return deep+max(0.,s-1.)*mix(c,vec3(y)*vec3(1.09,.968,.99),.92*on);
+}
+#endif
+`
 const pigment=`
+${photoTone}
 ${rootPigmentGLSL}
 uniform sampler2D arcMap;
 uniform vec2 rootSpan;
@@ -179,7 +196,11 @@ void main(){
     residual=1.;
   #endif
   float seed=fract(.61803399*lockId);
-  illumination=hairLighting(pigment(strip.z,dyeWeight,id,int(path.w),0.,.5),tangent,radial,v,l,
+  vec3 base=pigment(strip.z,dyeWeight,id,int(path.w),0.,.5);
+  #ifdef PHOTO_TONE
+    base=streaked(base,texelFetch(lockTone,ivec2(int(path.w),id),0).r);
+  #endif
+  illumination=hairLighting(base,tangent,radial,v,l,
     finish.y,finish.z,finish.w,strip.z,seed,silk.b,.5,reach);
   vec3 h=.5*(l+v);
   float slope=-dot(h,tangent)*dot(h,width-tangent*dot(tangent,width));
@@ -197,6 +218,9 @@ ${common}
 ${cardVaryings}
 uniform sampler2D coverageMap,flowMap;
 uniform float opticalScale;
+#ifdef PHOTO_TONE
+uniform float streaks;
+#endif
 varying vec2 texcoord;
 varying vec2 ribbon;
 float strandRandom(float x){
@@ -247,7 +271,13 @@ void main(){
     opacity=mix(opacity,1.,smoothstep(.84,opaqueAt,opacity));
   #endif
   float tilt=materialData.z*(flow.r-.5)*flow.b;
-  vec3 c=illumination*(1.+.035*(data.b-.5)+.18*(data.a-.5)+.065*(flow.a-.5)+.32*tilt);
+  #ifdef PHOTO_TONE
+    // Half is the average of the lock, already in the light on this card.
+    float variation=clamp(pow(max(.1,4.*data.a-1.),min(1.2,streaks))-1.,-.65,1.2);
+  #else
+    float variation=.18*(data.a-.5);
+  #endif
+  vec3 c=illumination*(1.+.035*(data.b-.5)+variation+.065*(flow.a-.5)+.32*tilt);
   gl_FragColor=vec4(showLocks?palette(materialData.x):c*power*max(.28,1.+.64*stripe),opacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -319,24 +349,24 @@ void main(){
     float dyeWeight=info.z;
     int id=int(info.x);
     float radiusScale=info.y>=2.?.15:1.;
-    ivec2 base=ivec2((fiber%8)*${N},fiber/8);
+    ivec2 strandAt=ivec2((fiber%8)*${N},fiber/8);
   #else
     float radiusScale=1.;
     int id=int(detail.x),row=gl_VertexID/2;
     int split=checkSupport && spanEnd>0.?int(spanEnd):${N};
     int j=min(${N-1},row>split?row-1:row);
     // Four centerlines per row, keeping this within WebGL2 texture limits.
-    ivec2 base=ivec2((gl_InstanceID%4)*${N},gl_InstanceID/4);
+    ivec2 strandAt=ivec2((gl_InstanceID%4)*${N},gl_InstanceID/4);
   #endif
   mat3 basis,tmp;
   float bend=0.;
   #ifdef SECTIONS
-    vec4 knot=fineSample(base+ivec2(j,0));
+    vec4 knot=fineSample(strandAt+ivec2(j,0));
     vec3 p=deformed(vec4(knot.xyz,float(j)),id,basis);
     mat3 frame=mat3(modelViewMatrix)*basis;
     vec3 dir=normalize(frame*decodeTangent(knot.w));
     if(midpoint||(checkSupport&&j==${N-1})){
-      vec4 q=fineSample(base+ivec2(j-1,0));
+      vec4 q=fineSample(strandAt+ivec2(j-1,0));
       vec3 p0=deformed(vec4(q.xyz,float(j-1)),id,tmp);
       if(checkSupport&&j==${N-1})p=guardTip(p,p0,info.w);
       if(midpoint){
@@ -359,9 +389,9 @@ void main(){
       }
     }
   #else
-    vec3 p=deformed(texelFetch(detailPath,base+ivec2(j,0),0),id,basis);
-    vec3 p0=deformed(texelFetch(detailPath,base+ivec2(max(0,j-1),0),0),id,tmp);
-    vec3 p1=deformed(texelFetch(detailPath,base+ivec2(min(${N-1},j+1),0),0),id,tmp);
+    vec3 p=deformed(texelFetch(detailPath,strandAt+ivec2(j,0),0),id,basis);
+    vec3 p0=deformed(texelFetch(detailPath,strandAt+ivec2(max(0,j-1),0),0),id,tmp);
+    vec3 p1=deformed(texelFetch(detailPath,strandAt+ivec2(min(${N-1},j+1),0),0),id,tmp);
     if(row==split && split<${N}){
       vec3 endpoint=p;
       p=drapeSpan(p0,endpoint,bend);
@@ -379,7 +409,12 @@ void main(){
   // Only the integer part identifies the lock for motion, dye and light.
   float localWidth=fract(detail.x)*2.56;
   if(localWidth>0.)radiusScale*=localWidth;
-  float radius=finish.x*radiusScale*px*hairStrandTaper(t);
+  #ifdef PHOTO_TONE
+    float taper=1.-.8*smoothstep(.84,1.,t);
+  #else
+    float taper=hairStrandTaper(t);
+  #endif
+  float radius=finish.x*radiusScale*px*taper;
   float edge=(gl_VertexID%2==0?-1.:1.)*(radius+.72);
   edgeRadius=vec2(edge,radius);
   mv.xyz+=side*(edge/px);
@@ -392,7 +427,15 @@ void main(){
   tangent=hairSheenTangent(silk,frame,tangent);
   reach=hairSheenVisibility(silk,reach);
   float seed=mix(fract(float(id)*.61803399),detail.y,.4);
-  vec3 c=hairLighting(pigment(t,dyeWeight,id,j,bend,detail.y),tangent,normalVS,v,l,
+  vec3 base=pigment(t,dyeWeight,id,j,bend,detail.y);
+  #ifdef PHOTO_TONE
+    #ifdef SECTIONS
+    base=streaked(base,texelFetch(fiberTone,strandAt+ivec2(j,0),0).r);
+    #else
+    base=streaked(base,texelFetch(lockTone,ivec2(j,id),0).r);
+    #endif
+  #endif
+  vec3 c=hairLighting(base,tangent,normalVS,v,l,
     finish.y,finish.z,finish.w,t,seed,silk.b,.76,reach);
   float facing=dot(normalVS,v);
   #ifdef SECTIONS

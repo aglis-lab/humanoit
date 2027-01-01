@@ -1,4 +1,4 @@
-import {stride,N,children} from './curves.js'
+import {stride,N,children,facial} from './curves.js'
 const {abs,min,max,sqrt,sin,cos}=Math
 const distance=(p,i)=>sqrt((p[i]-p[i-3])**2+(p[i+1]-p[i-2])**2+(p[i+2]-p[i-1])**2)
 
@@ -72,6 +72,7 @@ function softenDrape(p,start,first,field,margin,{arc,source}){
 // few segments early. Never independently eject the buried endpoints.
 function route(p,start,field,margin,drape){
   const end=start+stride
+  if(facial(p,start))return -1
   let at=start+6
   for(;at<end;at+=3){
     if(p[at+1]>1.53)continue
@@ -210,8 +211,10 @@ export function settle(styled,fibers,field,follow=null,curlGuides){
   // An edge can cross a collar even with both endpoints clear.
   for(const paths of [p,f]){
     const mid=new Float32Array(3)
+    let lies=false
     for(let i=6;i<paths.length;i+=3){
-      if(i%stride<6||paths[i+1]>1.53)continue
+      if(i%stride===6)lies=facial(paths,i-6)
+      if(lies||i%stride<6||paths[i+1]>1.53)continue
       for(const t of [.25,.5,.75]){
         for(let d=0;d<3;d++)mid[d]=paths[i+d-3]*(1-t)+paths[i+d]*t
         if(!field.project(mid,0,.006))continue

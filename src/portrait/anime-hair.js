@@ -21,6 +21,11 @@ function setLocal(node,matrix){
   matrix.decompose(node.position,node.quaternion,node.scale)
   node.updateMatrix()
 }
+// A baked export copy of the groom moves with it.
+function fitStudio(studio,matrix){
+  setLocal(studio.root,matrix)
+  for(const node of studio.followers??[])setLocal(node,matrix)
+}
 
 export function animeHair(body,portrait,studio,rig){
   const neutral=new Object3D(),followNeutral=follower(body.anchor,neutral)
@@ -29,13 +34,13 @@ export function animeHair(body,portrait,studio,rig){
   function present(active){
     portrait.creatorHair.visible=!(active&&classic)
     if(comb)comb.group.visible=active&&classic
-    if(styled)setLocal(studio.root,active?studioFit:identity)
+    if(styled)fitStudio(studio,active?studioFit:identity)
   }
   function update(m,options){
     const visible=rig.group.visible
     classic=visible&&classicCut(options.hair)
     const fitted=visible&&!classic&&studio.root.visible
-    if(styled&&!fitted)setLocal(studio.root,identity)
+    if(styled&&!fitted)fitStudio(studio,identity)
     styled=fitted
     if(classic||styled){
       // Both roots live below the ordinary portrait follower. Cancel its

@@ -8,6 +8,14 @@ The [reference guide workflow](../skills/humanoit-hair/references/photo.md#recon
 
 For a layered style, trace the fringe, side sweeps and ends separately in both views. Inspect the fitted shape against the actual head and clothing. A shoulder can push a curl away from its original path. Ask an assistant with project access to check the affected locks with `humanoit_measure_hair_guides`.
 
+## Grow a hairstyle from matching views
+
+With front, side and back views of the same haircut, a paired assistant can build the hair directly. `humanoit_grow_hair` separates hair from skin and clothing, reads the strand direction in every photo and solves one flow through the whole hairstyle. It then grows 40,000 fibers from the scalp, gathers them into wisps and locks, and gives each fiber the light and dark streaks seen in the photos. Fine locks across the face are traced from the front view itself. Short, tightly coiled cuts have no flow to trace, so they grow as small springs that fill the photographed height and fade toward the ears. A beard, mustache or stubble darker than the skin grows from the same photos as short strands on the face. It uses the hair color and follows the head, not a moving jaw. Long coils, braids, locs and updos are not supported yet.
+
+The result is a normal strand style. Cut, comb, dye and save it like any other. **Finish** adds two controls while **Detailed strands** is on. **Photo streaks** scales the measured streaks. **Scalp tint** darkens the skin where hair grows, so a part reads as scalp and not as a bright line. Photo hair also draws the solid core of each strand a second time, so single hairs stay crisp. That pass pauses while you drag the view. In Hybrid, the measured streaks also color the mesh locks. Styles with streaks use a newer .hair layout that earlier versions of Humanoit cannot open.
+
+Reconstructed hair stays labeled as research hair on export. Clear the rights to the source images yourself. See the [quickstart](../mcp/QUICKSTART.md#match-four-views-hair-included) for the full route.
+
 ## Match a front and side photo
 
 1. In **Edit**, choose **Strands** and open **Photo overlay**. Use **Open photo** to choose a JPEG, PNG or WebP. If two views share a picture, choose **Left half** or **Right half**. Each half remembers its own alignment.
