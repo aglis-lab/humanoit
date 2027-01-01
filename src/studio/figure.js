@@ -31,7 +31,7 @@ import {lashDefaults} from '../portrait/head-properties.js'
 const defaultInputs=Object.fromEntries([...Object.keys(studioLook).filter(k=>/^(skin|nail|lip)/.test(k)),...eyeKeys].map(k=>[k,studioLook[k]]))
 export function materialView(look){
   if(inheritSource(look))return look
-  return {...look,...defaultInputs,skinSource:'studio',eyeSource:'studio',faceMap:null,lipMap:null,
+  return {...look,...defaultInputs,skinSource:'studio',eyeSource:'studio',faceMap:null,faceTone:null,lipMap:null,
     textureOverrides:false,creatorSkin:null,creatorMakeup:null,creatorDental:undefined,
     creatorLashes:{...lashDefaults,bEnableGrooms:look.creatorLashes?.bEnableGrooms??lashDefaults.bEnableGrooms}}
 }
@@ -274,6 +274,7 @@ export async function createFigure(body) {
     const dirty=portrait?.update(m,options)
     if(portrait)portrait.face.visible=!custom
     studio?.update(m,look,!covered&&mode!=='wire')
+    surface.scalp.update(studio,look,!covered&&body.engine==='epic')
     illustratedHair?.update(m,options)
     // The material switch can disable the source maps. Slot selection still needs both UV tiles.
     slotUVs=look.creatorMaterials?.enabled===true

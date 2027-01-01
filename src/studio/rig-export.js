@@ -65,6 +65,64 @@ function clearExportHints(out){
     if(obj.geometry)delete obj.geometry.userData.ultrahumanLock
   })
 }
+// Bake subtle upper-lid ambient shadow and wet corneal clearcoat onto the
+// exported eye map, since standard glTF viewers strip onBeforeCompile optics.
+function portableEye(mat){
+  const img=mat?.map?.image
+  if(!img?.data||!img.width||!img.height)return null
+  const w=img.width,h=img.height,src=img.data,data=new Uint8Array(src.length)
+  const flip=!!mat.map.flipY
+  for(let y=0;y<h;y++){
+    const v=flip?1-(y+.5)/h:(y+.5)/h
+    // Upper lid casts a soft descending shadow over the top ~28% of the eye globe.
+    const topShadow=Math.max(0,Math.min(1,(v-.56)/.32))
+    const upper=1-.56*topShadow*topShadow
+    const botShadow=Math.max(0,Math.min(1,(.26-v)/.24))
+    const lower=1-.22*botShadow*botShadow
+    for(let x=0;x<w;x++){
+      const u=(x+.5)/w
+      const r=Math.hypot(u-.5,v-.5)*2
+      const rim=Math.max(0,Math.min(1,(r-.68)/.35))
+      const k=4*(y*w+x)
+      const occ=upper*lower*(1-.14*rim)
+      data[k]=Math.round(Math.min(255,src[k]*occ*(1+.04*rim)))
+      data[k+1]=Math.round(Math.min(255,src[k+1]*occ*(1-.07*rim)))
+      data[k+2]=Math.round(Math.min(255,src[k+2]*occ*(1-.08*rim)))
+      data[k+3]=255
+    }
+  }
+  const map=new T.DataTexture(data,w,h)
+  map.name='Cornea and iris color'
+  map.colorSpace=T.SRGBColorSpace
+  map.magFilter=T.LinearFilter
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=true
+  map.flipY=flip
+  map.needsUpdate=true
+  const out=new T.MeshPhysicalMaterial({
+    name:'Cornea and iris',map,roughness:.14,metalness:0,
+    clearcoat:1,clearcoatRoughness:.035,ior:1.38
+  })
+  return {mat:out,dispose(){map.dispose();out.dispose()}}
+}
+
+function portableBrows(geometry,mat){
+  const col=geometry.attributes.color
+  if(!col||col.itemSize!==4)return null
+  const arr=col.array.slice()
+  for(let i=0;i<arr.length;i+=4){
+    // Lift harsh jet-black spikes slightly and match the editor's subpixel softening.
+    arr[i]=Math.max(.024,arr[i])
+    arr[i+1]=Math.max(.016,arr[i+1])
+    arr[i+2]=Math.max(.012,arr[i+2])
+    arr[i+3]*=.74
+  }
+  geometry.setAttribute('color',new T.BufferAttribute(arr,4,col.normalized))
+  const out=mat.clone()
+  out.onBeforeCompile=()=>{}
+  return {mat:out,dispose(){out.dispose()}}
+}
+
 function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[],anime=null){
   const figure=stage.figure,b=figure.body,m=stage.model
   const out=new T.Group()
@@ -173,7 +231,11 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[],an
     }
     const dental=rigged&&geometry.userData.dental&&portableDentition(geometry,obj.material)
     if(dental)baked.push(dental)
-    const mesh=bind(geometry,dental?.mat??obj.material,obj.name||'Accessory')
+    const eye=!dental&&rigged&&obj.material?.name==='Cornea and iris'&&portableEye(obj.material)
+    if(eye)baked.push(eye)
+    const brow=!dental&&!eye&&rigged&&obj.material?.name==='Eyebrows'&&portableBrows(geometry,obj.material)
+    if(brow)baked.push(brow)
+    const mesh=bind(geometry,dental?.mat??eye?.mat??brow?.mat??obj.material,obj.name||'Accessory')
     if(rigged&&head&&!mesh.isSkinnedMesh)head.attach(mesh)
   }
   function dispose(){

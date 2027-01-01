@@ -41,6 +41,31 @@ It fits the body, then the face shape, then eyes, brows and skin. When viewport 
 
 Add `"steps":["lips"]` in a later call when the lips need work. Pass `steps` to rerun only part of the pass.
 
+## Match four views, hair included
+
+Use this route when you have, or can make, matching front, side, back and three-quarter views of one head. It is the closest match and the only route that builds new hair from the photos.
+
+1. **Get the references first.** No views yet? On Apple silicon the user can run `npm run references -- --out <folder> --describe "..." --hair "..."`. It creates them locally with an open model. Reject any view where the haircut, head size or face changed. Copy them into the Projects folder.
+2. **Load.** Add the two tied-back views whenever hair covers the jaw, brows or forehead. Face shape then comes from the bare face, and color and hair from the main views.
+
+```json
+humanoit_load_views {
+  "front": {"file": "front.png"}, "left": {"file": "left.png"}, "back": {"file": "back.png"}, "threeQuarter": {"file": "threeQuarter.png"},
+  "faceFront": {"file": "faceFront.png"}, "faceLeft": {"file": "faceLeft.png"}
+}
+```
+
+   Read `warnings`. An `alignmentMm` above 5 usually means a view shows another pose or head size.
+3. **Dress first.** Put on the garment the character will wear, so hair rests on the right collar.
+4. **Match.** `humanoit_match_views {"set":"<set>"}` runs light, face, portrait, hair and color. It measures every stage on renders and undoes a stage that lowers its score. The light is the exception, because the skin is fitted under it next. Pores and shine are compared with the photo on open skin, away from hair and beard. The whole match is one Undo step. Expect about two minutes.
+5. **Look at the returned sheet.** References are above, renders below. Check the crown from behind, the fringe, the nape and the ends. Follow `after.next`, then rerun only what needs it, e.g. `"stages":["hair","color"]` with `"hair":{"clump":0.7}`.
+   Hair is traced strand by strand when it is combed or wavy. Short tight coils are detected and grown as small springs. The fade follows the skin showing through in the photos, and `humanoit_match_views` also fits the skull to the cropped outline. Force either with `"hair":{"curl":0}` or `1`. A beard or mustache that is darker than the skin is grown too, in the hair color, and is left out when the skin is fitted. Turn it off with `"hair":{"beard":false}`. It follows the head, so check open-mouth expressions. Long coils, braids, locs and updos are not reconstructed. Choose or model those separately.
+6. **Finish by hand.** `humanoit_groom_hair` edits length, volume, locks and `renderMode` (`"strands"` for full strand detail or `"hybrid"` for mesh cards with fewer fine strands on combed cuts). `streaks` sets how strongly the light and dark locks from the photo show. `scalpTint` darkens skin under the hair. `skinMapTone` controls the projected photo skin color and freckles.
+
+`overall` above 75 means a clear likeness, not a finished character. The score cannot see a crossed strand, a hard hairline or the wrong expression. Hair grown this way is marked research-only on export until its source images are cleared.
+
+Needs the **Hair and skin masks** and **Face landmarks** packages in Settings → Integrations → Packages.
+
 ## Step by step
 
 Use the separate tools when you want to check each change:

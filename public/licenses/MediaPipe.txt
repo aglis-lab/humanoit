@@ -14,9 +14,14 @@ pose.task
 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
 SHA256 5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1
 
+segment.task
+https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite
+SHA256 c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0
+
 Model cards · Apache License 2.0
 https://huggingface.co/litert-community/MediaPipe-FaceLandmarker
 https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Full
+https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Multiclass%20Segmentation.pdf
 
 The pose bundle above comes from Google. Its archive differs from the
 model card mirror by four bytes. The two extracted model files are

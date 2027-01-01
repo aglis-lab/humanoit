@@ -32,7 +32,7 @@ export function readPortrait(input,manifest){
   check(desc.keys===p.keys&&desc.locks===locks&&desc.stations===N&&desc.fixedStations===p.fixed&&
     desc.movingStations===p.stride&&desc.garmentSupport===m.support&&desc.views===views&&desc.cards===c&&
     manifest.source?.fibers===n&&manifest.source?.locks===locks,'manifest')
-  check(integer(n,1,20000)&&integer(locks,1,4096)&&p.stations===N&&
+  check(integer(n,1,40000)&&integer(locks,1,4096)&&p.stations===N&&
     integer(c,1,8192)&&integer(v,4,250000)&&integer(t,2,500000)&&
     [128,256,512,1024,2048].includes(size)&&integer(levels,1,5)&&
     (m.drawCapacity===undefined||integer(m.drawCapacity,0,2*n*blocks))&&

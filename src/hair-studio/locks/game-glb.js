@@ -1,9 +1,10 @@
 import {strToU8,zlibSync} from 'fflate'
-import {BufferGeometry,BufferAttribute,Vector3,Color,MathUtils,DataTexture,Mesh,MeshPhysicalMaterial,MeshStandardMaterial,LinearFilter,LinearMipmapLinearFilter,SRGBColorSpace,DoubleSide,RepeatWrapping,ClampToEdgeWrapping} from 'three'
+import {BufferGeometry,BufferAttribute,Vector3,Color,MathUtils,DataTexture,Group,Mesh,MeshPhysicalMaterial,MeshStandardMaterial,LinearFilter,LinearMipmapLinearFilter,SRGBColorSpace,DoubleSide,RepeatWrapping,ClampToEdgeWrapping} from 'three'
 import {writeGlb} from '../../rig/sparse.js'
 import {N,accentMask} from '../curves.js'
 import {guideRootLengths,lockRootLengths,pigmentSampler} from '../root-pigment.js'
 import {scalpOrigin} from '../scalp-field.js'
+import {heroHairCards} from './hero-cards.js'
 
 // The atlas is linear data. Preserve all channels, even in zero-alpha
 // pixels. A canvas round trip would premultiply away their edge colors.
@@ -163,7 +164,7 @@ function attributes(g,bake,look,{tint,pigment},center=true,cardSize=0){
     const root=1-(groom.roots??32)*.01*(1-MathUtils.smoothstep(t,0,.23))
     const tip=1+(groom.tips??15)*.005*MathUtils.smoothstep(t,.24,1)
     const color=pigment(lock,t,frames.arcLengths[station])
-      .multiplyScalar(root*tip*(.8+.2*light)*(g.shade?.[i]??1)*(g.streaks?1.05:1.18))
+      .multiplyScalar(root*tip*(.8+.2*light)*(g.shade?.[i]??1)*(g.streaks?1.05:pigment.photographed?1.:1.18))
     if(g.streaks){
       const part=1-MathUtils.smoothstep(Math.abs(positions[i*3]),0,.048)
       const roots=MathUtils.smoothstep(positions[i*3+1],.060,.09)
@@ -206,14 +207,64 @@ export function dye(bake,fibers,look){
   return groups.map(group=>group.reduce((sum,i)=>sum+weights[fibers.ids[i]],0)/group.length)
 }
 
+// Streaks measured in reference photos live on single fibers. A card stands for
+// a whole lock, so give it the average of its members at each station.
+export function lockTones(groups,tones,strength=1){
+  if(!tones)return null
+  const out=new Float32Array(groups.length*N).fill(1)
+  groups.forEach((group,lock)=>{
+    if(group.length)for(let j=0;j<N;j++)
+      out[lock*N+j]=group.reduce((sum,i)=>sum+Math.max(1,tones[i*N+j])/128,0)/group.length
+  })
+  return strength===1?out:out.map(v=>v**strength)
+}
+
 export function lockPigment(bake,fibers,look){
   const weights=dye(bake,fibers,look),roots=guideRootLengths(look.groom)
   const lengths=lockRootLengths(bake,fibers,roots)
   const tint=new Color(look.hairColor),sample=pigmentSampler(look.groom,tint)
+  const rawStrength=(look.groom.streaks??100)*.01
+  const strength=Math.max(.35,Math.min(1.65,rawStrength))
+  const streaks=lockTones(bake.clusters.groups,fibers.tones,strength)
+  const photographed=streaks?Math.min(1,Math.max(0,rawStrength)):0
+  const strandsMatched=photographed>0&&look.groom.renderMode!=='hybrid'
   function pigment(lock,t,arc,fiber){
     const length=fiber===undefined?lengths?.[lock]:roots?.[fibers.ids[fiber]]
-    return sample(weights[lock],t,arc,lock,length)
+    const color=sample(weights[lock],t,arc,lock,length)
+    if(!streaks)return color
+    const rawS=streaks[lock*N+Math.round(t*(N-1))]
+    // Keep photographed lock-to-lock contrast natural so cards never show
+    // patchy bright/dark checkerboard blotches across the crown.
+    const s=Math.max(.76,Math.min(1.22,rawS>1.2?1.2+(rawS-1.2)/(1+1.5*(rawS-1.2)):rawS))
+    // Match strand-detail.js: dark locks desaturate slightly toward deep brown
+    // and bright photographed locks add neutral specular sheen instead of
+    // multiplying saturated pigment into neon orange or yellow.
+    const luma=.2126*color.r+.7152*color.g+.0722*color.b
+    if(strandsMatched){
+      // Strands self-shadow via 3D extinction; compensate for unshadowed glTF PBR
+      // while keeping pale blonde hair bright.
+      const pale=MathUtils.smoothstep(luma,.18,.68)
+      const transfer=.44+.44*pale
+      // Pull overly hot orange chroma from self-shadow compensation back to natural hair.
+      const warmLuma=.2126*color.r+.7152*color.g+.0722*color.b
+      color.r=MathUtils.lerp(color.r,warmLuma*1.08,.22*(1-pale))*transfer
+      color.g=MathUtils.lerp(color.g,warmLuma*.98,.22*(1-pale))*transfer
+      color.b=MathUtils.lerp(color.b,warmLuma*.92,.22*(1-pale))*transfer
+    }
+    const baseLuma=.2126*color.r+.7152*color.g+.0722*color.b
+    const dim=photographed*(1-Math.min(s,1))
+    if(dim>0){
+      color.r=MathUtils.lerp(color.r,baseLuma*1.12,.42*dim)
+      color.g=MathUtils.lerp(color.g,baseLuma*.98,.42*dim)
+      color.b=MathUtils.lerp(color.b,baseLuma*.90,.42*dim)
+    }
+    const low=Math.min(s,1),shine=Math.max(0,s-1)*.22
+    color.r=Math.min(.92,color.r*low+shine*(baseLuma*1.06*.88+color.r*.12))
+    color.g=Math.min(.92,color.g*low+shine*(baseLuma*.98*.88+color.g*.12))
+    color.b=Math.min(.92,color.b*low+shine*(baseLuma*.96*.88+color.b*.12))
+    return color
   }
+  pigment.photographed=photographed>0
   return {tint,pigment}
 }
 
@@ -245,6 +296,53 @@ export function staticMesh(bake,fibers,look){
   mesh.name='Baked hair cards'
   mesh.dispose=()=>{geo.dispose();map.dispose();anisotropyMap.dispose();material.dispose()}
   return mesh
+}
+
+// Whole-character AAA GLB hair cards: generates slender, tapered multi-strand
+// 3D hair ribbons directly from the fitted 3D fibers for medium/long hair,
+// paired with a deeply inset inner scalp shadow shell so there are zero
+// cardboard planks, zero Z-fighting and zero background gaps. Short tight coils
+// and stubble beards retain their exact fiber coverage atlas via staticMesh.
+export function gameHairCards(bake,fibers,look,core=null){
+  const {arcLengths}=bake.rig.frames
+  const g=bake.cards
+  const lengths=[]
+  for(let ci=0;ci<g.cards.length;ci++)lengths.push(arcLengths[(g.cards[ci].lock+1)*N-1])
+  lengths.sort((a,b)=>a-b)
+  const medianLen=lengths[lengths.length>>1]||0
+  if(medianLen<.055)return staticMesh(bake,fibers,look)
+
+  // Deeply inset dark inner volume cap prevents sky slits through the interior
+  // while remaining completely hidden beneath the slender outer hero ribbons.
+  let innerBase=null
+  if(core){
+    const base=shellMesh(bake,fibers,look,core,256)
+    const pos=base.geometry.attributes.position.array
+    const nrm=base.geometry.attributes.normal.array
+    const col=base.geometry.attributes.color.array
+    let minY=Infinity
+    for(let i=1;i<pos.length;i+=3)if(pos[i]<minY)minY=pos[i]
+    for(let i=0;i<pos.length/3;i++){
+      const crown=MathUtils.smoothstep(pos[3*i+1],1.58,1.66)
+      const inset=.0052+.0028*crown
+      pos[3*i]-=nrm[3*i]*inset
+      pos[3*i+1]-=nrm[3*i+1]*inset
+      pos[3*i+2]-=nrm[3*i+2]*inset
+      col[4*i]=Math.round(col[4*i]*.56)
+      col[4*i+1]=Math.round(col[4*i+1]*.54)
+      col[4*i+2]=Math.round(col[4*i+2]*.54)
+      // Stay well above the feathery bottom hem so the shell never protrudes at the tips.
+      const hemFade=MathUtils.smoothstep(pos[3*i+1]-minY,.032,.085)
+      col[4*i+3]=Math.round(255*hemFade)
+    }
+    base.geometry.attributes.position.needsUpdate=true
+    base.geometry.attributes.color.needsUpdate=true
+    base.material.alphaTest=.48
+    base.material.roughness=.92
+    base.name='Hair volume base'
+    innerBase=base
+  }
+  return heroHairCards(fibers,look,innerBase)
 }
 
 // Average the 512 px strand streaks down to a smaller tile. Both the game

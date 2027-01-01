@@ -252,7 +252,8 @@ const cotton=/* glsl */`
     float angle=6.283185*row.x+.92*sin(6.283185*row.y)*sin(6.283185*row.x);
     float rib=clothResolved(row);
     float dye=.104*wash+.19*slub+.78*speckle+.51*lint+.21*rib*cos(angle);
-    if(!g_colorMapSet)
+    // Artwork on the chest is still printed on the same heathered cotton.
+    if(!g_colorMapSet||g_tourPiece==${piece.front})
       diffuseColor.rgb*=max(.24,1.+dye*clamp(7.*g_weaveContrast,0.,1.7))*(1.+1.37*grazing*grazing);
     if(!g_normalMapSet&&!g_weaveNormalMapSet)
       slope+=relieved*(.21*vec2(slub+lint,speckle)+.28*rib*vec2(sin(angle),cos(6.283185*row.y)));
@@ -297,7 +298,8 @@ export function finish(material,region,{precompile}={}){
       .replace('void main() {',fibres+'\nvoid main() {')
       .replace('#include <map_fragment>',`#include <map_fragment>
         float inkMask=0.;
-        if(g_tourPrintSet){${print}}
+        // Someone's own artwork replaces the stock print.
+        if(g_tourPrintSet&&!g_colorMapSet){${print}}
       `)
       .replace(normal,cotton+topstitch+'\n'+normal)
       .replace('#include <lights_physical_fragment>',`

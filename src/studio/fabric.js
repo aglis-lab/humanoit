@@ -12,6 +12,7 @@ import {handSkinGLSL} from '../extremities/hand-skin.js'
 import {makeupMaterial,makeupGLSL} from '../portrait/makeup-material.js'
 import {baseColor,baseLayerGLSL,studioTint} from './base-layer.js'
 import {slotSurface,slotSurfaceGLSL} from './slot-surface.js'
+import {scalpTint,scalpTintGLSL} from './scalp-tint.js'
 import {keyDiskReceiver} from './key-disk.js'
 import {inheritSource} from './material-slots.js'
 import {createOverrides,overrideGLSL} from './overrides.js'
@@ -60,7 +61,7 @@ export function garmentField(body,{animeNeck=false}={}) {
 
 // Shared between the live material and the UV baker. No translucent geometry
 // or alpha sorting is needed. Fabric transmission is evaluated against skin.
-export const fabricGLSL=dermisGLSL+skinGLSL+overrideGLSL+bodyDetailGLSL+makeupGLSL+slotSurfaceGLSL+`
+export const fabricGLSL=dermisGLSL+skinGLSL+overrideGLSL+bodyDetailGLSL+makeupGLSL+slotSurfaceGLSL+scalpTintGLSL+`
 uniform vec3 skinColor,studioFabric;
 uniform vec2 nailTransmission;
 uniform bool meshTop,meshShorts,animePreview;
@@ -141,7 +142,7 @@ SurfaceInfo surfaceAt(float facing,float nasal) {
  tissue.pigment=mix(tissue.pigment,vec3(.103,.013,.012),lining);
  tissue.rough=mix(tissue.rough,.53,lining);
  shade=mix(shade,.056,lining);
- vec3 skin=tissue.pigment;
+ vec3 skin=tintScalp(tissue.pigment,p);
  float fibres=0.,speck=0.;
  float suit,seam,stocking=0.;
  vec3 fabric;
@@ -212,9 +213,9 @@ SurfaceInfo surfaceAt(float facing,float nasal) {
 
 export async function createSurface(body,{studio=false}={}){
   const complexion=complexionUniforms(),skin=skinMaterial(complexion)
-  const overrides=createOverrides(),makeup=makeupMaterial(),slots=slotSurface()
+  const overrides=createOverrides(),makeup=makeupMaterial(),slots=slotSurface(),scalp=scalpTint()
   const uniforms={
-    ...slots.uniforms,
+    ...slots.uniforms,...scalp.uniforms,
     studioFabric:{value:new T.Color()},animePreview:{value:false},...animeUniforms(),
     animeHead:{value:false},animeViewToHead:{value:new T.Matrix4()},animeJawOpen:{value:0},
     studioClayTint:{value:new T.Color()},studioClayRoughness:{value:.63},
@@ -243,6 +244,7 @@ export async function createSurface(body,{studio=false}={}){
   material.addEventListener('dispose',skin.dispose)
   material.addEventListener('dispose',overrides.dispose)
   material.addEventListener('dispose',makeup.dispose)
+  material.addEventListener('dispose',scalp.dispose)
   const n=body.anchor.length/3
   const pigment=new T.BufferAttribute(new Float32Array(n*3).fill(1),3)
   // Keep baked visibility and cavity in xy. The web and nail shadows
@@ -587,5 +589,5 @@ export async function createSurface(body,{studio=false}={}){
     uniforms.detailLevel.value=look.details*.01
     if(tint){pigment.array.set(tint);pigment.needsUpdate=true}
   }
-  return {attributes,uniforms,material,shadows,keyDisk,update,animeNormals,updatePolish,updateClayShading,quality,refreshBaseTint,attrs,assign,overrides,makeup,library}
+  return {attributes,uniforms,material,shadows,keyDisk,update,animeNormals,updatePolish,updateClayShading,quality,refreshBaseTint,attrs,assign,overrides,makeup,library,scalp}
 }

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Humanoit Studio — AAA Character Workbench</title>
+<style>
+  :root{--bg:#0f1116;--panel:#171a22;--border:#272c38;--text:#e9eef7;--muted:#8d97ad;--accent:#5b8cff;--ok:#3ad29f;--warn:#f5b942;--bad:#f06565}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);display:grid;grid-template-columns:340px 1fr;min-height:100vh}
+  aside{background:var(--panel);border-right:1px solid var(--border);padding:16px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;max-height:100vh}
+  main{padding:18px;display:flex;flex-direction:column;gap:16px;overflow-y:auto;max-height:100vh}
+  h1{font-size:17px;margin:0;letter-spacing:-.02em}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px}
+  .card{background:#12151c;border:1px solid var(--border);border-radius:10px;padding:12px}
+  label{display:block;font-size:11px;color:var(--muted);margin:6px 0 3px}
+  input[type=text],select{width:100%;background:#0c0e13;border:1px solid var(--border);color:var(--text);padding:7px 9px;border-radius:6px;font-size:12px}
+  .row{display:flex;gap:8px;align-items:center}
+  button{background:#222836;color:var(--text);border:1px solid #323a4d;padding:8px 11px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;flex:1}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:disabled{opacity:.45;cursor:wait}
+  .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .metric{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px}
+  .metric .v{font-size:24px;font-weight:700;margin-top:4px}
+  .tabs{display:flex;gap:8px}
+  .tabs button{flex:0 0 auto;padding:7px 14px}
+  .tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .viewer{background:#0b0d11;border:1px solid var(--border);border-radius:10px;padding:12px;min-height:420px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .viewer img{max-width:100%;border-radius:6px;display:block}
+  pre{margin:0;font-size:11px;color:#b7c3db;white-space:pre-wrap;max-height:180px;overflow:auto;background:#0b0d11;padding:8px;border-radius:6px;border:1px solid var(--border)}
+  .status{font-size:12px;color:var(--ok)}
+</style>
+</head>
+<body>
+<aside>
+  <div>
+    <h1>Humanoit Studio</h1>
+    <div id="status" class="status">Connecting…</div>
+  </div>
+
+  <div class="card">
+    <h2>1. Project &amp; References</h2>
+    <label>Project (.humanoit)</label>
+    <div class="row">
+      <input id="projectPath" type="text" placeholder="/path/to/character.humanoit">
+      <button style="flex:0 0 auto" onclick="loadProject()">Load</button>
+    </div>
+    <label>Front reference</label><input id="vFront" type="text" placeholder="/path/to/front.png">
+    <label>Three-quarter reference</label><input id="vThreeQuarter" type="text" placeholder="/path/to/threeQuarter.png">
+    <label>Left profile reference</label><input id="vLeft" type="text" placeholder="/path/to/left.png">
+    <label>Back reference</label><input id="vBack" type="text" placeholder="/path/to/back.png">
+    <label>Uncovered face front (optional)</label><input id="vFaceFront" type="text" placeholder="/path/to/faceFront.png">
+    <label>Uncovered face left (optional)</label><input id="vFaceLeft" type="text" placeholder="/path/to/faceLeft.png">
+    <div class="row" style="margin-top:10px">
+      <button class="primary" onclick="loadViews()">Load Views</button>
+      <button onclick="runCompare()">Compare</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. High-Fidelity Match</h2>
+    <div class="row">
+      <button class="primary" onclick="runMatch()">Full Match</button>
+      <button onclick="runMatch(['precision'])">Precision 3D</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button onclick="runMatch(['portrait'])">Portrait</button>
+      <button onclick="runMatch(['hair','color'])">Hair &amp; Color</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3. AAA GLB Export &amp; Verify</h2>
+    <label>Output GLB path</label>
+    <input id="exportPath" type="text" placeholder="/path/to/export/character-ue5.glb">
+    <div class="row" style="margin-top:6px">
+      <select id="exportTarget"><option value="ue5">UE5 Mannequin</option><option value="godot">Godot</option><option value="mixamo">Mixamo</option></select>
+      <select id="exportHair"><option value="cards">AAA Hair Cards</option><option value="shell">Hair Shell</option><option value="auto">Auto</option></select>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" onclick="runExport()">Export &amp; Inspect GLB</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Live Log</h2>
+    <pre id="log">Ready.</pre>
+  </div>
+</aside>
+
+<main>
+  <div class="metrics">
+    <div class="metric"><h2>Overall</h2><div class="v" id="mOverall">—</div></div>
+    <div class="metric"><h2>Face</h2><div class="v" id="mFace">—</div></div>
+    <div class="metric"><h2>Hair</h2><div class="v" id="mHair">—</div></div>
+    <div class="metric"><h2>GLB Triangles</h2><div class="v" id="mGlb">—</div></div>
+  </div>
+
+  <div class="tabs">
+    <button id="t3" class="active" onclick="showTab('compare-3way.png','t3')">3-Way (Ref / Editor / GLB)</button>
+    <button id="tCmp" onclick="showTab('compare.png','tCmp')">Ref vs Editor</button>
+    <button id="tCrops" onclick="showTab('crops.png','tCrops')">6 Feature Crops</button>
+    <button id="tGlb" onclick="showTab('glb-sheet.png','tGlb')">Exported GLB Sheet</button>
+    <button id="tClose" onclick="showTab('glb-closeup.png','tClose')">GLB Face Closeup</button>
+  </div>
+
+  <div class="viewer">
+    <img id="preview" alt="Preview will appear after Compare or Export" style="display:none">
+    <div id="empty" style="color:var(--muted);font-size:13px">Load a project or views and click Compare or Export &amp; Inspect GLB.</div>
+  </div>
+
+  <div class="card">
+    <h2>Diagnostics</h2>
+    <pre id="diag">No diagnostics yet.</pre>
+  </div>
+</main>
+
+<script>
+let currentPreview='compare-3way.png'
+const $=id=>document.getElementById(id)
+const log=msg=>{$('log').textContent=msg}
+
+async function api(method,url,body){
+  $('status').textContent='Working…'
+  try{
+    const r=await fetch(url,{method,...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
+    const d=await r.json()
+    if(!r.ok)throw Error(d.error||'Request failed')
+    $('status').textContent='Ready'
+    return d
+  }catch(e){
+    $('status').textContent='Error: '+e.message
+    log('ERROR: '+e.message)
+    throw e
+  }
+}
+
+function showTab(file,btnId){
+  currentPreview=file
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'))
+  $(btnId).classList.add('active')
+  refreshPreview()
+}
+
+function refreshPreview(){
+  const img=$('preview')
+  img.onload=()=>{img.style.display='block';$('empty').style.display='none'}
+  img.onerror=()=>{img.style.display='none';$('empty').style.display='block'}
+  img.src='/api/preview/'+currentPreview+'?t='+Date.now()
+}
+
+function renderMetrics(report,glb){
+  if(report){
+    $('mOverall').textContent=report.overall??'—'
+    $('mFace').textContent=report.face??'—'
+    $('mHair').textContent=report.hair??'—'
+  }
+  if(glb?.stats)$('mGlb').textContent=glb.stats.triangles.toLocaleString()
+}
+
+async function refresh(){
+  const s=await api('GET','/api/status')
+  $('status').textContent=`Ready · Vite :${s.vitePort}`
+  if(s.projectPath)$('projectPath').value=s.projectPath
+  renderMetrics(s.lastReport,s.lastGlb)
+  if(s.previews.includes('compare-3way.png'))showTab('compare-3way.png','t3')
+  else if(s.previews.includes('compare.png'))showTab('compare.png','tCmp')
+  else if(s.previews.includes('glb-sheet.png'))showTab('glb-sheet.png','tGlb')
+}
+
+async function loadProject(){
+  const r=await api('POST','/api/load-project',{path:$('projectPath').value.trim()})
+  log(JSON.stringify(r,null,2))
+}
+async function loadViews(){
+  const body={}
+  for(const [id,k] of [['vFront','front'],['vThreeQuarter','threeQuarter'],['vLeft','left'],['vBack','back'],['vFaceFront','faceFront'],['vFaceLeft','faceLeft']]){
+    const v=$(id).value.trim()
+    if(v)body[k]=v
+  }
+  const r=await api('POST','/api/load-views',body)
+  log(JSON.stringify(r,null,2))
+}
+async function runCompare(){
+  const r=await api('POST','/api/compare',{})
+  renderMetrics(r.report)
+  $('diag').textContent=JSON.stringify(r.report,null,2)
+  showTab('compare.png','tCmp')
+}
+async function runMatch(stages){
+  const r=await api('POST','/api/match',{stages})
+  renderMetrics(r.after)
+  $('diag').textContent=JSON.stringify({before:r.before,after:r.after,stages:r.stages},null,2)
+  showTab('compare.png','tCmp')
+}
+async function runExport(){
+  const r=await api('POST','/api/export',{outPath:$('exportPath').value.trim(),target:$('exportTarget').value,hair:$('exportHair').value,inspect:true})
+  renderMetrics(null,r.inspection)
+  $('diag').textContent=JSON.stringify(r,null,2)
+  showTab(r.inspection?.files?.compare3Way?'compare-3way.png':'glb-sheet.png',r.inspection?.files?.compare3Way?'t3':'tGlb')
+}
+refresh()
+</script>
+</body>
+</html>

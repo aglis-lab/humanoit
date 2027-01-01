@@ -35,7 +35,7 @@ test('patches are opt-in and stay independent of the pores, face map and skin fi
   try{
     b.update(look)
     assert.deepEqual(values(),[0,0,125,0])
-    assert.equal(depth,3)
+    assert.equal(depth,4)
     assert.ok(data.subarray(2*len).every(v=>v===0))
     Object.assign(look,{skinPatchTone:52,skinPatchFlush:25,skinPatchSize:4,skinPatchSeed:17})
     applyFinish(look,'Oily')
@@ -48,7 +48,7 @@ test('patches are opt-in and stay independent of the pores, face map and skin fi
     b.update({...look,faceMap:packFaceMap(new Uint8Array(3*mapSize*mapSize).fill(91))})
     assert.equal(data[len],91)
     assert.deepEqual(data.subarray(0,len),base)
-    assert.deepEqual(data.subarray(2*len),bodyPatchMap())
+    assert.deepEqual(data.subarray(2*len,3*len),bodyPatchMap())
     b.update({skin:look.skin})
     assert.deepEqual(values(),[0,0,125,0])
   }finally{b.dispose();a.dispose()}

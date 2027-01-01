@@ -1,5 +1,5 @@
 import {previewOrder,initialSpans} from './strand-preview-order.js'
-import {movingBudget,strandScale,sameScale} from './strand-budget.js'
+import {budgetShare,movingBudget,strandScale,sameScale} from './strand-budget.js'
 
 // Detailed imported fibers can already represent a complete hairstyle.
 // Keep ordinary ribbons, guide-based styles and small draws on their
@@ -32,7 +32,7 @@ export function strandPreview(fibers,guideSamples,u,subdivisions,styled,scalp,co
   let worker,orbit=initialSpans(fibers),job,busy=false,failed=false,frame=0,timer,refresh,signature,settings
   // Have the camera-independent turn ready before a close orbit starts.
   // The worker finishes the still view first.
-  const turnBudget=158000
+  const turnBudget=Math.round(158000*budgetShare(fibers.ids.length))
   let quick,requested=false,dragging=false
   let anchor,turningUntil=0,settled=0,scale=1,anchorScale=1,orbitScale=1
   function redraw(){

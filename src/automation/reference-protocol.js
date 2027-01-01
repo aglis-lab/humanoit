@@ -19,7 +19,7 @@ const png=z.strictObject({mimeType:z.literal('image/png'),data:z.string().max(24
 export const likenessReport=z.strictObject({
   kind:z.enum(['face','body']),score:z.int().min(0).max(100),meanErrorPercent:z.number().nonnegative(),unit:z.string().max(60),
   regions:z.array(z.strictObject({id:z.string().max(40),label:z.string().max(80),errorPercent:z.number().nonnegative()})).max(12).optional(),
-  ratios:z.array(ratio).max(16),silhouetteIoU:z.number().min(0).max(1).optional(),
+  ratios:z.array(ratio).max(24),silhouetteIoU:z.number().min(0).max(1).optional(),
   worst:z.string().max(40),next:z.array(advice).max(4)
 })
 const summary=z.strictObject({kind:z.enum(['face','body']),score:z.int().min(0).max(100),meanErrorPercent:z.number().nonnegative(),worst:z.string().max(40)})

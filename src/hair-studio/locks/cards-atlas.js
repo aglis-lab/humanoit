@@ -85,12 +85,19 @@ function raster(input,strip,atlas,children,diameter,hybrid){
   const {x,y,w,h}=tile
   const accum=new Float32Array(w*h*6)
   const offsets=new Float32Array(children),ends=new Float32Array(children)
+  // Photo hair carries its own light and dark streaks. Draw each one relative to
+  // the average of the lock, which the shader applies along the card.
+  const {tones}=input,mean=tones?new Float32Array(N):null
+  if(tones){
+    for(const id of members)for(let j=0;j<N;j++)mean[j]+=tones[id*N+j]
+    for(let j=0;j<N;j++)mean[j]=max(1,mean[j]/members.length)
+  }
   const tapers=hybrid?new Float32Array(children):null
   const projected=hybrid?new Float32Array(2*N):null
   const span=1-axis
   for(let f=0;f<members.length;f++){
     const id=members[f],key=input.keys?.[id]??id
-    const seed=hash(key+137),variation=.5+(hybrid?.5:.18)*(hash(key+349)-.5)
+    const seed=hash(key+137),grain=.5+(hybrid?.5:.18)*(hash(key+349)-.5)
     const p=f*stride,start=paths[p+2],end=paths[p+stride-1]
     if(hybrid)projectRails(strip,input.out,id,p,projected)
     const sparse=hybrid?min(1,.35+members.length*.08):1
@@ -100,10 +107,11 @@ function raster(input,strip,atlas,children,diameter,hybrid){
     for(let child=0;child<children;child++){
       offsets[child]=child?2*hash(key*31+child)-1:0
       ends[child]=child?1/(1-.075*hash(key*53+child)):1
-      if(hybrid)tapers[child]=.56+.22*hash(key*71+child)
+      if(hybrid)tapers[child]=tones?.8+.14*hash(key*71+child):.56+.22*hash(key*71+child)
     }
     for(let j=1;j<N;j++){
       const l=p+3*(j-1),r=l+3
+      const variation=tones?clamp(.25*(tones[id*N+j]/mean[j]+1)+.06*(grain-.5)):grain
       const v0=paths[l+2],v1=paths[r+2],dv=v1-v0
       const a=max(0,ceil(v0*h-.5)),b=min(h,ceil(v1*h-.5))
       if(a>=b||dv<=0)continue
@@ -125,7 +133,7 @@ function raster(input,strip,atlas,children,diameter,hybrid){
       // the temple. Leave the ear bare when the cut has no such fibers.
       const temple=hybrid?clamp((Math.abs(input.out[k])-.07)/.018)*
         clamp((.075-Math.abs(input.out[k+2]))/.045)*clamp((.086-Math.abs(input.out[k+1]-1.588))/.05):0
-      const scale=strength*w/(2*width)*(1-.75*fringe)*(1+1.15*temple)
+      const scale=strength*w/(2*width)*(1-(tones?.6:.75)*fringe)*(1+1.15*temple)
       const spread=min(.32,(hybrid?.0008:.00062)/width)*w*.5
       for(let row=a;row<b;row++){
         const v=(row+.5)/h,t=clamp((v-v0)/dv)

@@ -48,7 +48,10 @@ export const models={
     sha256:'64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff'},
   pose:{title:'Body landmarks',use:'Match a pose and silhouette to a reference photo.',bytes:9398198,
     url:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
-    sha256:'5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1'}
+    sha256:'5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1'},
+  segment:{title:'Hair and skin masks',use:'Separate hair, skin and clothing in reference photos.',bytes:16371837,
+    url:'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite',
+    sha256:'c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0'}
 }
 for(const [id,file] of Object.entries(models))Object.freeze(Object.assign(file,{
   publisher:'Google MediaPipe',license:'Apache 2.0',terms:'./licenses/MediaPipe.txt',
@@ -79,6 +82,7 @@ export const packageRoutes=new Map([
 // look like a network failure and disconnect the entire editor session.
 export function supportsPackageRoute(path,service){
   if(path===modelRoute('lowerLeg')||path===fileRoute(conversions.lowerLeg.key))return service?.lowerLeg===true
+  if(path===modelRoute('segment'))return service?.segment===true
   if(path===libraryRoute||path===libraryStatusRoute)return service?.library===libraryProtocol
   return packageRoutes.has(path)
 }

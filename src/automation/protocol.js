@@ -15,6 +15,7 @@ import {commands as garmentBake} from './garment-bake-protocol.js'
 import {commands as headfit} from './headfit-protocol.js'
 import {commands as fit} from './fit-protocol.js'
 import {commands as reference,usesFiles} from './reference-protocol.js'
+import {commands as views} from './views-protocol.js'
 import {mcpPorts} from '../../companion/ports.mjs'
 export const port=mcpPorts[0]
 export const endpoint='/humanoit/v1'
@@ -36,7 +37,7 @@ export const commands={
   ...group('garmentCapture',garmentCapture),...group('outfit',sewing),
   ...group('garmentImport',garmentImport),...group('garmentBake',garmentBake),
   ...group('wizard',wizard),...group('outfit',outfit),...group('groom',groom),
-  ...group('design',design),...group('reference',reference),
+  ...group('design',design),...group('reference',reference),...group('views',views),
   humanoit_inspect:{
     description:'Check access, active panel, hair and garment IDs and colors. No filenames or images.',
     inputSchema:z.strictObject({}),readOnly:true
@@ -58,6 +59,7 @@ export const commands={
 export function permission(name,args){
   // Likeness renders the viewport. File images are checked by the handler.
   if(Object.hasOwn(reference,name))return name==='humanoit_likeness'?'capture':usesFiles(args)?'files':'control'
+  if(Object.hasOwn(views,name))return name==='humanoit_load_views'?usesFiles(args)?'files':'control':name==='humanoit_grow_hair'?'files':'capture'
   if(Object.hasOwn(design,name))return 'files'
   if(name==='humanoit_inspect')return 'inspect'
   if(Object.hasOwn(sewing,name))return 'files'

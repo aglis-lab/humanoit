@@ -14,6 +14,7 @@ export function skinValues(look){
   values.skinLibrary=libraryId(look.skinLibrary)
   if(validTone(look.skin))values.skin=look.skin
   values.faceMap=look.faceMap||null
+  if(look.faceTone)values.faceTone=look.faceTone
   if(look.lipMap!=null){
     values.lipMap=look.lipMap
     for(const c of lipControls)values[c.id]=look[c.id]??c.default??0
@@ -26,6 +27,7 @@ export function readSkinFile({format,skin}){
     Number.isFinite(skin[id])||!(id in skin)&&/^(skinTile|skinPatch|skinBodyDefinition|skinBodyTexture|skinMap|skinClusters|skinCheekOil|skinOilBreak|skinGrain|skinPoreZone)/.test(id)))
     throw Error('Invalid skin file')
   if(skin.faceMap!=null)unpackFaceMap(skin.faceMap)
+  if(skin.faceTone!=null)unpackFaceMap(skin.faceTone)
   validateLipLook(skin)
   const values=skinValues(skin)
   if(values.lipMap)for(const c of lipControls){

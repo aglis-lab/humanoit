@@ -460,22 +460,24 @@ export function hairPanel(ctx,colors){
     const depth=field('Self-shadow','strandDepth',0,100,'%')
     const chroma=field('Color contrast','strandChroma',0,100,'%')
     const fullness=field('Tip fullness','tipFullness',0,100,'%')
+    const streaks=field('Photo streaks','streaks',0,250,'%')
     const hairline=field('Hairline softness','rootFade',0,24,'mm')
     const dye=div('stack',row('Root color',root),field('Root length','rootLength',0,120,'mm'),
-      field('Root blend','rootFeather',1,80,'mm'),hairline,depth,chroma,fullness,
-      info('The Roots brush varies color length by lock. In Strands, Hairline softness fades each fiber in at the scalp. Tip fullness keeps more thickness near the ends.'))
+      field('Root blend','rootFeather',1,80,'mm'),hairline,field('Scalp tint','scalpTint',0,100,'%'),streaks,depth,chroma,fullness,
+      info('The Roots brush varies color length by lock. In Strands, Hairline softness fades each fiber in at the scalp. Scalp tint darkens the skin where hair grows. Tip fullness keeps more thickness near the ends.'))
     ctx.watch(()=>{
       const g=ctx.s.look.groom
       detailed.querySelector('input').checked=!!g?.strandDetail
       adaptive.querySelector('input').checked=adaptiveStrands(g)
       preview.hidden=!g?.strandDetail||studio.mode!=='Strands'||!studio.view?.canReduce
       dye.hidden=!g?.strandDetail
+      streaks.hidden=(studio.mode!=='Strands'&&studio.mode!=='Hybrid')||!studio.view?.fibers.tones
       hairline.hidden=depth.hidden=chroma.hidden=fullness.hidden=studio.mode!=='Strands'
       root.value=g?.rootColor??detailDefaults.rootColor
     })
     area.append(field('Length','length',35,160,'%','zone'),field('Volume','volume',-30,100,'%','zone'),
       field('Curl','curl',0,100,'%','zone'),field('Sweep','part',-100,100,'%','zone'),
-      section(ctx,'Fiber detail',[field('Strands','density',1000,20000,'','global',500),field('Thickness','width',30,210,'%'),
+      section(ctx,'Fiber detail',[field('Strands','density',1000,s.strandOnly?Math.max(20000,studio.base?.links?.length??0):20000,'','global',500),field('Thickness','width',30,210,'%'),
         field('Coverage','coverage',0,150,'%'),info('Coverage fills the gaps between fine hairs in Hybrid. Thickness controls each fiber.'),
         field('Clumping','clump',0,100,'%'),field('Frizz','frizz',0,100,'%')]),
       section(ctx,'Finish',[field('Gloss','gloss',0,100,'%'),field('Dark roots','roots',0,100,'%'),field('Light tips','tips',0,100,'%'),detailed,preview,dye]))

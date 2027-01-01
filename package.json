@@ -7,6 +7,7 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/start-local.mjs",
+    "studio": "node tools/studio/server.mjs",
     "dev": "node scripts/start-local.mjs",
     "dev:editor": "node scripts/start-editor.mjs",
     "dev:backend": "vite --mode backend",
@@ -34,6 +35,7 @@
     "test:export": "node scripts/qa/exports.mjs",
     "test:web": "node scripts/qa/web.mjs",
     "test:workspace": "node scripts/qa/workspace.mjs",
+    "references": "node scripts/reference-views.mjs",
     "setup:cloth": "sh scripts/cloth-bake/setup.sh"
   },
   "dependencies": {

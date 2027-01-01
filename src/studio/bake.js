@@ -88,10 +88,26 @@ export function bakeOutfit(stage,geometry,resolution=2048,{tile=null}={}){
         // A combined atlas keeps its ordinary AO since it has no live lighting pass.
         SurfaceInfo s=surfaceAt(.82,0.);
         if(bakeOutput==0){
-          gl_FragColor=sRGBTransferOETF(vec4(max(separateMaps?s.baseColor:s.albedo,vec3(0.)),1.));
+          vec3 outColor=max(separateMaps?s.baseColor:s.albedo,vec3(0.));
+          if(!separateMaps){
+            float skinMask=(1.-s.cloth)*(1.-s.stocking)*(1.-clayMode);
+            // Live skin keeps AO in its indirect lighting pass; bake a subtle warm
+            // subsurface cavity occlusion into the portable atlas so crevices stay grounded.
+            vec3 warmAo=mix(vec3(.56,.40,.38),vec3(1.),pow(clamp(s.occlusion,0.,1.),1.18));
+            outColor*=mix(vec3(1.),warmAo,skinRegion.w*skinMask);
+            // Scale luminance uniformly so hue and warmth stay intact on fair skin,
+            // and add subtle warm epidermal scatter lost without live subsurface scattering.
+            float y=dot(outColor,vec3(.2126,.7152,.0722));
+            float targetY=y>.44?.44+(y-.44)/(1.+1.35*(y-.44)):y;
+            vec3 grounded=outColor*(targetY/max(y,.0001));
+            vec3 sssWarm=pow(max(grounded,vec3(.0001)),vec3(.95,1.04,1.11))*vec3(1.02,.96,.92);
+            outColor=mix(outColor,sssWarm,skinMask);
+          }
+          gl_FragColor=sRGBTransferOETF(vec4(outColor,1.));
         }else if(bakeOutput==1){
           float r=mix(s.skinRough,.77,s.cloth)-s.stocking*.117+s.micro*.16;
-          gl_FragColor=vec4(1.,clamp(mix(r,.63,clayMode),.1,1.),s.paint.metal*(1.-s.cloth)*(1.-s.stocking)*(1.-clayMode),1.);
+          float occ=separateMaps?1.:mix(1.,clamp(s.occlusion,0.,1.),(1.-s.cloth)*(1.-clayMode));
+          gl_FragColor=vec4(occ,clamp(mix(r,.63,clayMode),.1,1.),s.paint.metal*(1.-s.cloth)*(1.-s.stocking)*(1.-clayMode),1.);
         }else if(bakeOutput==3){
           gl_FragColor=vec4(s.occlusion,s.cavity,max(s.cloth,s.stocking),1.);
         }else{
@@ -143,5 +159,5 @@ export function bakeOutfit(stage,geometry,resolution=2048,{tile=null}={}){
   const map=materialMap(albedo,w,h,'Surface color',true)
   const roughnessMap=materialMap(roughness,w,h,'Surface roughness')
   const normalMap=materialMap(normal,w,h,'Surface normal')
-  return new T.MeshStandardMaterial({map,normalMap,roughnessMap,metalnessMap:roughnessMap,roughness:1,metalness:surface.makeup?.enabled?1:0,name:'Character surface'})
+  return new T.MeshStandardMaterial({map,normalMap,roughnessMap,metalnessMap:roughnessMap,aoMap:roughnessMap,aoMapIntensity:.65,roughness:1,metalness:surface.makeup?.enabled?1:0,name:'Character surface'})
 }

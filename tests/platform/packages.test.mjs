@@ -224,6 +224,8 @@ test('a previous Companion never receives a request for a lower leg package',()=
     assert.equal(supportsPackageRoute(path,{lowerLeg:true}),true)
   }
   assert.equal(supportsPackageRoute(modelRoute('anatomy'),{}),true)
+  assert.equal(supportsPackageRoute(modelRoute('segment'),{lowerLeg:true}),false)
+  assert.equal(supportsPackageRoute(modelRoute('segment'),{segment:true}),true)
 })
 
 test('a leg surface preserves signed coordinates and rejects a corrupt triangle',()=>{

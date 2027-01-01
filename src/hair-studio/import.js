@@ -4,7 +4,7 @@ import {readLocalGLB} from '../wardrobe/import.js'
 import {wigPlacement} from './wig-fit.js'
 import {surfaceFibers} from './surface-flow.js'
 import {followMesh,rootHold,groupFibers} from './flow.js'
-import {compressSolve,N,stride,guides,hasLockIds} from './curves.js'
+import {compressSolve,N,stride,guides,maxFibers,hasLockIds} from './curves.js'
 import {meshSolve} from './mesh-solve.js'
 
 export async function readWig(file){
@@ -65,15 +65,20 @@ const HAI1=0x48414931,HAI2=0x48414932,HAI3=0x48414933,HAI4=0x48414934
 // HAI5 contains portrait-local curves only. The header records samples per
 // curve, guide count, follower count and the presence of signed lock labels.
 // Follicle IDs are source metadata and may repeat. Only links index guides.
+// Bit 1 of the flags adds a brightness byte per follower sample, 128 neutral.
+// The header holds the follower count. Authored cuts use 20,000, hair grown from
+// photos up to twice that.
 const HAI5=0x48414935,followers=20000
-function strandFields(locked){
+function strandFields(locked,toned,followers){
   const fields=[['src',Float32Array,guides*stride],['fibers',Float32Array,followers*stride],
     ['follicleIds',Uint32Array,followers]]
   if(locked)fields.push(['guideLockId',Int32Array,guides],['renderLockId',Int32Array,followers])
   fields.push(['links',Uint16Array,followers])
+  if(toned)fields.push(['tones',Uint8Array,followers*N])
   return fields
 }
 const strandSize=fields=>fields.reduce((n,[,type,count])=>n+type.BYTES_PER_ELEMENT*count,20)
+const validCount=m=>Number.isInteger(m)&&m>=followers&&m<=maxFibers
 function checkStrands({src,fibers,links}){
   if(links.some(id=>id>=guides))throw Error('Invalid hair guide reference.')
   // Apply the same metre bounds as resample() to directly authored curves.
@@ -83,12 +88,14 @@ function checkStrands({src,fibers,links}){
 function encodeStrands(obj){
   if(obj.positions!==undefined||obj.indices!==undefined||obj.flowMap!==undefined||obj.widths!==undefined)
     throw Error('A strand-only asset cannot contain a wig mesh, flow map or width samples.')
-  const locked=hasLockIds(obj,guides,followers),fields=strandFields(locked)
+  const count=obj.links?.length
+  if(!validCount(count))throw Error('Invalid strand-only hair links.')
+  const locked=hasLockIds(obj,guides,count),toned=obj.tones!==undefined,fields=strandFields(locked,toned,count)
   for(const [name,type,count] of fields)if(!(obj[name] instanceof type)||obj[name].length!==count)
     throw Error('Invalid strand-only hair '+name+'.')
   checkStrands(obj)
   const buf=new ArrayBuffer(strandSize(fields))
-  new Uint32Array(buf,0,5).set([HAI5,N,guides,followers,Number(locked)])
+  new Uint32Array(buf,0,5).set([HAI5,N,guides,count,Number(locked)+(toned?2:0)])
   let pos=20
   for(const [name,type,count] of fields){
     new type(buf,pos,count).set(obj[name])
@@ -98,8 +105,9 @@ function encodeStrands(obj){
 }
 function decodeStrands(buf){
   const [,samples,n,m,flag]=new Uint32Array(buf,0,5)
-  const fields=strandFields(flag)
-  if(samples!==N||n!==guides||m!==followers||flag>1||buf.byteLength!==strandSize(fields))
+  if(samples!==N||n!==guides||!validCount(m)||flag>3)throw Error('Invalid strand-only hair file.')
+  const fields=strandFields(flag&1,flag&2,m)
+  if(buf.byteLength!==strandSize(fields))
     throw Error('Invalid strand-only hair file.')
   const obj={strandOnly:true}
   let pos=20

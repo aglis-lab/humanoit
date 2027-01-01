@@ -60,8 +60,8 @@ export function skinPanel({read,change,base,saved,resetLabel,focus,stage,view,on
     one('.sk-library').classList.toggle('sk-inactive',s.skinLibrary==='procedural')
     textureChanged()
     const remove=one('.sk-map')
-    remove.disabled=!look.faceMap
-    remove.textContent=look.faceMap?'Remove photo detail':'No photo detail yet'
+    remove.disabled=!look.faceMap&&!look.faceTone
+    remove.textContent=look.faceMap||look.faceTone?'Remove photo detail':'No photo detail yet'
     color.value=s.skin||base()
     one('output').textContent=color.value.toUpperCase()
     chips.forEach((b,i)=>b.setAttribute('aria-pressed',tones[i]===color.value))
@@ -106,7 +106,7 @@ export function skinPanel({read,change,base,saved,resetLabel,focus,stage,view,on
   bind(color,look=>look.skin=color.value)
   chips.forEach((b,i)=>b.onclick=()=>edit(look=>look.skin=tones[i]))
   finish.onchange=()=>{const key=finish.value;edit(look=>applyFinish(look,key))}
-  one('.sk-map').onclick=()=>edit(look=>{delete look.faceMap})
+  one('.sk-map').onclick=()=>edit(look=>{delete look.faceMap;delete look.faceTone})
   one('.sk-reset').onclick=()=>{diagnostic(0);edit(look=>Object.assign(look,saved?skinValues(saved()):{...skinDefaults,skinLibrary:'procedural',skin:base(),faceMap:null}))}
   all('details').forEach((box,i)=>{
     const {name,controls}=groups[i]

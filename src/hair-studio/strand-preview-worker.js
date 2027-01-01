@@ -3,11 +3,12 @@ import {fromContact} from './contact.js'
 import {simulate,shakeForce,dt} from './dynamics.js'
 import {angularVisibility,viewAxes} from './strand-visibility.js'
 import {projectStrands,reduceStrands,portraitSpans,includeView,movingSpans} from './strand-reduction.js'
+import {N} from './curves.js'
 import {spanBudget} from './strand-budget.js'
 
 let input,poses,view,orbitWeights
 
-function orbit(scale,budget=spanBudget(scale,true)){
+function orbit(scale,budget=spanBudget(scale,true,input.choices.length/N)){
   // Keep one weight per sample. The other seven channels can be recovered
   // from the guide textures when a zoom actually crosses the tolerance.
   const samples=projectStrands(input,viewAxes([0,0,1]))

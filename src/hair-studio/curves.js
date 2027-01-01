@@ -6,6 +6,8 @@ import {hairline} from '../portrait/scalp.js'
 import {refinementRows,validRefinement,refineFollowers} from './lock-refine.js'
 
 export const N=24, stride=N*3, guides=480
+// Strand-only hair grown from photos. The packed spans address 43,690 at most.
+export const maxFibers=40000
 // Scalp solves store the surface first and the residual fill last.
 export const surfaceCount=count=>Math.floor(count*.65)
 export const cuts={silk:'Silk',bob:'Bob',waves:'Waves',coils:'Curls',tail:'Ponytail',braid:'Braid',cascade:'Cascade'}
@@ -33,7 +35,8 @@ export function validateGroom(g,hasWig,{project=false}={}){
   if(g.strandOnly)check(g.cut==='custom'&&g.pending===false)
   for(const key of ['endHeight','edgeHeight','tipVariation'])if(g[key]!==undefined)
     check(g.strandOnly&&Number.isInteger(g[key])&&(key==='tipVariation'?num(g[key],0,15):num(g[key],500,1750)))
-  check(Number.isInteger(g.density)&&num(g.density,1,20000))
+  const most=g.strandOnly?maxFibers:20000
+  check(Number.isInteger(g.density)&&num(g.density,1,most))
   for(const [key,[lo,hi]] of Object.entries({...limits,width:[30,210],clump:[0,100],frizz:[0,100],
     gloss:[0,100],roots:[0,100],tips:[0,100],stiffness:[0,100],damping:[1,100],wind:[-100,100]}))check(num(g[key],lo,hi))
   check(g.zones&&typeof g.zones==='object'&&!Array.isArray(g.zones))
@@ -62,6 +65,8 @@ export function validateGroom(g,hasWig,{project=false}={}){
   check(g.strandChroma===undefined||num(g.strandChroma,0,100))
   check(g.tipFullness===undefined||num(g.tipFullness,0,100))
   check(g.rootFade===undefined||num(g.rootFade,0,24))
+  check(g.scalpTint===undefined||num(g.scalpTint,0,100))
+  check(g.streaks===undefined||num(g.streaks,0,250))
   if(g.curlGuides!==undefined){
     check(Array.isArray(g.curlGuides)&&g.curlGuides.length<=guides&&new Set(g.curlGuides).size===g.curlGuides.length)
     for(const id of g.curlGuides)check(Number.isInteger(id)&&num(id,0,guides-1))
@@ -103,12 +108,12 @@ export function validateGroom(g,hasWig,{project=false}={}){
       continue
     }
     if(e?.op==='Scissors'){
-      check(!trimmed&&Array.isArray(e.cuts)&&e.cuts.length>0&&e.cuts.length%2===0&&e.cuts.length<=2*(20000+guides))
+      check(!trimmed&&Array.isArray(e.cuts)&&e.cuts.length>0&&e.cuts.length%2===0&&e.cuts.length<=2*(most+guides))
       trimmed=true
       const seen=new Set()
       for(let i=0;i<e.cuts.length;i+=2){
         const id=e.cuts[i],end=e.cuts[i+1]
-        check(Number.isInteger(id)&&id>=0&&id<(g.cut==='cascade'?20000+guides:20000)&&!seen.has(id))
+        check(Number.isInteger(id)&&id>=0&&id<(g.cut==='cascade'?20000+guides:most)&&!seen.has(id))
         check(Number.isFinite(end)&&end>0&&end<N-1)
         seen.add(id)
       }
@@ -524,6 +529,25 @@ export function style(base,s,roots){
   return {out,holds,zones}
 }
 
+// Beard and stubble lie on the skin. Holding them clear of the body the way
+// long hair is would leave them floating beside the jaw.
+export function facial(p,start){
+  // Below the nose, or a sideburn in front of the ear.
+  const y=p[start+1]
+  if(y>1.65||y>1.595&&Math.abs(p[start])<.06||p[start+2]<.01)return false
+  let length=0
+  for(let i=start+3;i<start+stride;i+=3)length+=Math.hypot(p[i]-p[i-3],p[i+1]-p[i-2],p[i+2]-p[i-1])
+  return length<.014
+}
+// Roots bind to the portrait head, whose neck is thicker than the one drawn. A
+// cropped nape grown from photos already sits on the drawn skin, so let go of
+// the binding toward the hairline. 1 keeps it.
+export function napeHold(p,start){
+  if(p[start+2]>-.005||p[start+1]>1.6)return 1
+  let length=0
+  for(let i=start+3;i<start+stride;i+=3)length+=Math.hypot(p[i]-p[i-3],p[i+1]-p[i-2],p[i+2]-p[i-1])
+  return length<.04?max(smooth(1.575,1.6,p[start+1]),smooth(-.015,-.005,p[start+2])):1
+}
 // The same generator feeds the viewport, card bake and Alembic.
 export function children(base,styled,s,count=s.density){
   const {src,fibers,links}=base,n=src.length/stride
@@ -532,6 +556,7 @@ export function children(base,styled,s,count=s.density){
   const layer=follow?fillLayer(fibers,!!base.widths):null
   const paths=layer?.out??fibers
   const widths=(layer||authored)&&base.widths?new Uint8Array(count*N):undefined
+  const tones=authored&&base.tones?new Uint8Array(count*N):undefined
   let inner=layer||widths?new Uint8Array(count):null
   const variation=combed ? .004 : base.cut==='cascade' ? .018 : .038
   const rng=random(746),out=new Float32Array(count*stride),ids=new Uint16Array(count),shade=new Float32Array(count)
@@ -550,6 +575,7 @@ export function children(base,styled,s,count=s.density){
       nextId=id+1
       phase=rng()*6.28;fly=1
       shade[i]=.72+rng()*.56
+      if(tones)tones.set(base.tones.subarray(id*N,id*N+N),i*N)
     }else if(layer){
       phase=layer.phase[id];fly=layer.fly[id]
       shade[i]=layer.shade[id];inner[i]=layer.inner[id]
@@ -561,12 +587,15 @@ export function children(base,styled,s,count=s.density){
       a=w*cos(theta);b=w*sin(theta);drop=(rng()-.5)*variation
       shade[i]=(.58+rng()*.9)*(fly>1?1.23:1)
     }
+    let beard=false
+    const held=base.strandOnly&&base.tones?napeHold(paths,id*stride):1
     for(let j=0;j<N;j++){
       const t=j/(N-1),k=i*stride+j*3,l=p+j*3
       const lock=base.cut==='cascade'?smooth(0,.15,t)*(1-.55*smooth(.77,1,t)):1
       const r=(1-s.clump*.009*t)*(.48+.52*smooth(0,.3,t))*lock
       const f=(narrow?.000055:.00012)*s.frizz*(t+.24)*fly
       const rootBlend=1-smooth(0,.29,t)
+      if(!j)beard=!!fibers&&!!base.strandOnly&&facial(paths,id*stride)
       for(let d=0;d<3;d++){
         let v=styled.out[l+d]
         if(fibers){
@@ -577,7 +606,8 @@ export function children(base,styled,s,count=s.density){
             // Subtract the projected guide at the same precision as style().
             // Transfer only the edit, then apply the follower's own binding.
             const projected=Math.fround(src[l+d]+guideSnap*rootBlend)
-            const delta=v-projected+snap*rootBlend-off*s.clump*.003*t
+            // A beard hair is too short to bend. Move all of it with its root.
+            const delta=v-projected+snap*held*(beard?1:rootBlend)-off*s.clump*.003*t
             v=delta?original+delta:original
           }else v+=off*(1-s.clump*.003*t)+(snap-guideSnap)*rootBlend
         }
@@ -594,7 +624,7 @@ export function children(base,styled,s,count=s.density){
   if(inner)for(let i=0;i<count;i++)if(inner[i])shade[i]*=.73
   const rows=refinementRows(s)
   if(rows)refineFollowers(out,ids,styled.out,rows,stride)
-  return {out,ids,shade,inner,widths}
+  return {out,ids,shade,inner,widths,...(tones&&{tones})}
 }
 
 // Fan a subset of followers across the lock, keeping the outer detail.

@@ -169,9 +169,9 @@ export function estimateSurface({chart,colors},exposure=0){
   return {
     lipMap:packLipMap(bytes,'photo'),lipMapStrength:100,
     lipColor:hex(colors[0]),lipLowerColor:hex(colors[1]),lipLowerMix:100,
-    lipTint:81,lipGradient:8,lipGloss:Math.round(22+58*polish),
+    lipTint:64,lipGradient:8,lipGloss:Math.round(16+38*polish),
     lipDefinition:Math.round(55*exposure),lipScattering:Math.round(100*exposure),
-    lipFeather:Math.round(13-11*exposure),lipCorners:16,lipFine:83,lipBounce:87,lipDepth:4
+    lipFeather:Math.round(30-12*exposure),lipCorners:16,lipFine:83,lipBounce:87,lipDepth:4
   }
 }
 

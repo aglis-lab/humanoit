@@ -36,7 +36,7 @@ The two Anime cards in `public/thumbs/bodies/anime.webp` and `public/thumbs/face
 | Character models, rig data and textures | [Publisher terms](public/licenses/Unreal-Engine.txt) and [OpenRigLogic license](public/licenses/OpenRigLogic.txt) for the corresponding components. |
 | Momentum Human Rig, pose data and studio maps | [Apache 2.0](public/body/LICENSE.txt) and [Meta notice](public/body/NOTICE.txt) |
 | Photo hair generation with SAFE-Hair | The [model and reference data licenses](public/licenses/SAFE-Hair.txt) limit this combination to internal noncommercial research. Companion downloads these inputs separately. |
-| Face and pose landmark models | [MediaPipe model sources and notices](public/licenses/MediaPipe.txt) |
+| Face and pose landmark models, hair and skin segmenter | [MediaPipe model sources and notices](public/licenses/MediaPipe.txt) |
 | Locally converted facial and lower leg anatomy | [BodyParts3D, CC BY 4.0](public/licenses/BodyParts3D.txt) · [20130619 archive](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/20130619/) |
 | Local Stocking detail package in `Addons/stockings` and associated behavior | Adapted from Sakura Rabbit’s updated Stocking Tears project. Sources include `Wazi_Normal_Tension.psd`, `Fabric_Linen_Normal.png`, the `Resources/dong` stocking masks, the pull and contour scripts and the tear and fabric shaders. Third-party material. Distribution pending review. |
 | Footsie 2 · Standing study and fitted identity | [Private local inputs and attribution](public/licenses/index.html#footsie2). Includes a modified [BodyParts3D atlas](public/licenses/BodyParts3D.txt). The private performance, reference-derived skin, geometry, fit and motion stay outside source, web builds and Companion installers. |

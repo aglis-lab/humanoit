@@ -1,13 +1,13 @@
 import * as T from 'three'
 import {N} from './curves.js'
 import {fractions} from './strand-spans.js'
-import {groups,firstFiber,spatialBend,movingBudget,swapOrigin,pixelsPerMetre} from './strand-budget.js'
+import {groups,firstFiber,spatialBend,budgetShare,movingBudget,swapOrigin,pixelsPerMetre} from './strand-budget.js'
 import {scalpOrigin} from './scalp-field.js'
 
 // The first visible frame must also fit, including after a brush stroke.
 // Until visibility is available keep every fiber, every other knot and
-// both ends. Fit the omitted middle knot as a 3D arch. The importer caps
-// density at 20,000, so 12 intervals per fiber fit the moving budget.
+// both ends. Fit the omitted middle knot as a 3D arch. The moving
+// budget grows with the fiber count, so 12 intervals per fiber always fit.
 export function initialSpans({out,ids}){
   const size=ids.length*Math.ceil((N-1)/2)
   const words=new Uint32Array(2*size),centers=new Float32Array(3*size),ranges=new Uint32Array(groups+1)
@@ -65,11 +65,11 @@ export function strandTransition(){
 }
 
 export function previewOrder(fibers,guideSamples){
-  const {ids,inner,times}=fibers
+  const {ids,inner,times}=fibers,limit=Math.round(movingBudget*budgetShare(ids.length))
   const transition=strandTransition()
-  const keys=new Uint16Array(movingBudget),counts=new Uint32Array(16384)
+  const keys=new Uint16Array(limit),counts=new Uint32Array(16384)
   const guideDepth=new Float32Array(guideSamples)
-  const words=new Uint32Array(Math.ceil(movingBudget/1024)*2048)
+  const words=new Uint32Array(Math.ceil(limit/1024)*2048)
   const texture=new T.DataTexture(words,1024,words.length/2048,T.RGIntegerFormat,T.UnsignedIntType)
   let x,y,z,offsets,slots,stored,indices
   // Once the transition is over, each span has a stable address. Keep the
@@ -135,7 +135,7 @@ export function previewOrder(fibers,guideSamples){
         counts[bin]++
       }
     }
-    if(size>movingBudget)throw Error('Adaptive hair exceeded the strand budget')
+    if(size>limit)throw Error('Adaptive hair exceeded the strand budget')
     let first=0
     for(let i=0;i<counts.length;i++){
       const n=counts[i]

@@ -165,6 +165,10 @@ An assistant can fit the character to photographs with the same local solvers as
 | `humanoit_fit_references` | Auto Align for the body (front, side, back) or the face (front plus one profile). One Undo step | Control |
 | `humanoit_fit_portrait` | One appearance stage from a front portrait: skin, complexion, eyes, brows, lighting or lips | Control |
 | `humanoit_likeness` | Scores the face or body against a photo and returns a side-by-side PNG. No edits | Control and viewport captures |
+| `humanoit_load_views` | Separates and aligns up to five views of one head, plus tied-back face views. No edits | Control |
+| `humanoit_compare_views` | Scores hair, face, profile and skin in every loaded view, with a comparison sheet. No edits | Control and viewport captures |
+| `humanoit_grow_hair` | Builds an editable 40,000-fiber hairstyle from the loaded views. One Undo step | Control and project files |
+| `humanoit_match_views` | Runs light, face, portrait, hair and color, undoing a stage that lowers its score. One Undo step | Control, project files and viewport captures |
 | `humanoit_match_photo` | Runs body, face, eyes, brows and skin in order, with scores before and after when captures are allowed | Control |
 
 Each image is either a PNG, JPEG or WebP file in the Projects folder, such as `{"file":"front.jpg"}`, or a slot on the project's reference board, such as `{"board":"Face front"}`. Files also need project file access. The editor reads them only for the call and never adds them to the project or the project list. Close **References** before measuring likeness.

@@ -24,7 +24,14 @@ const faceRatios=[
   ['lipHeight','Lip height / face height',[0,17],[10,152]],
   ['jawWidth','Jaw width / face width',[172,397],[234,454]],
   ['chinHeight','Chin height / face height',[17,152],[10,152]],
-  ['browHeight','Brow to eye / face height',[105,159],[10,152]]
+  ['browHeight','Brow to eye / face height',[105,159],[10,152]],
+  // Small distances that carry the expression: hooded or wide eyes, a frown.
+  ['eyeOpen','Eye opening / eye width',[159,145],[33,133]],
+  ['browInner','Inner brow to eye / face height',[55,133],[10,152]],
+  ['browOuter','Outer brow to eye / face height',[46,33],[10,152]],
+  ['upperLip','Upper lip / face height',[0,13],[10,152]],
+  ['philtrum','Nose to lip / face height',[2,0],[10,152]],
+  ['chinWidth','Chin width / face width',[176,400],[234,454]]
 ]
 const bodyRatios=[
   ['shoulders','Shoulder width',[11,12]],

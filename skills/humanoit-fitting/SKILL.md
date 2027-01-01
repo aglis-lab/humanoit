@@ -35,6 +35,8 @@ For a new fit start with [the first ten minutes](references/first-pass.md). It g
 | Toes, arch, standing balance, heel or lift | [Feet](../humanoit-feet/SKILL.md). Include knees, sole and partial load. |
 | Clothing, footwear and accessories | [Clothing](../humanoit-clothing/SKILL.md). Check final contact and drape. |
 
+**Turnaround of one head.** With matching front, side, back and three-quarter views, start with `humanoit_load_views` and `humanoit_match_views`. Ask for tied-back front and profile views when hair hides the jaw or brows. Wear the final top before growing hair. Judge the returned sheet view by view. A run that improves the front can still damage the crown or nape, so look at the back after every hair pass.
+
 ## Run one repeatable comparison
 
 Use [the private measurement recipes](references/measure.md) for paired PNGs, gap widths, gradients, physical sections, coupled controls and expression sweeps. The [MCP guide](../../mcp/SKILL.md) covers permissions. Only use advertised tools.

@@ -121,10 +121,14 @@ function workspaceName(groom){
 
 // The old guide ribbons remain available through cards() for reference
 // tools. All user exports consume the actual cut paths and coverage bake.
-async function fittedCards(studio,look){
-  const [bake,{staticMesh}]=await Promise.all([studio.ensureLocks(),import('./locks/game.js')])
-  if(studio.locks!==bake)throw Error('The hairstyle changed. Export the new fit again.')
-  return staticMesh(bake,studio.view.fibers,look)
+async function fittedCards(studio,look,game=false){
+  const view=studio.view
+  const [bake,{staticMesh,gameHairCards,gameCores}]=await Promise.all([studio.ensureLocks(),import('./locks/game.js')])
+  if(studio.locks!==bake||studio.view!==view)throw Error('The hairstyle changed. Export the new fit again.')
+  if(!game)return staticMesh(bake,view.fibers,look)
+  const {out,ids,inner}=view.fibers
+  const cores=await gameCores({out,ids,inner,wispStart:studio.base?.wispStart},bake.rig.frames).catch(()=>null)
+  return gameHairCards(bake,view.fibers,look,cores?.near??null)
 }
 
 // Use the detailed core when its share of the budget can hold most of it.
@@ -220,12 +224,17 @@ export async function bake(ctx,type,{onProgress,signal,target='mobile',animation
 // the whole-character triangle budget given in `triangles`.
 export const hairModes=['auto','cards','shell']
 const hairShare=.13
+function meshTriangles(obj){
+  let tris=0
+  obj.traverse(o=>{if(o.isMesh&&o.geometry?.index)tris+=o.geometry.index.count/3})
+  return tris
+}
 export async function withBakedHair(ctx,fn,{hair='cards',triangles=null}={}){
   if(!hairModes.includes(hair))throw Error('Choose cards, shell or auto for the hair.')
   const studio=ctx.stage.figure.studio
   if(!studio?.root.visible||ctx.s.look.groom.pending)return fn()
-  let mesh=hair==='shell'?await fittedShell(studio,ctx.s.look,triangles):await fittedCards(studio,ctx.s.look)
-  if(hair==='auto'&&triangles&&mesh.geometry.index.count/3>2.5*hairShare*triangles){
+  let mesh=hair==='shell'?await fittedShell(studio,ctx.s.look,triangles):await fittedCards(studio,ctx.s.look,true)
+  if(hair==='auto'&&triangles&&meshTriangles(mesh)>2.5*hairShare*triangles){
     mesh.dispose()
     mesh=await fittedShell(studio,ctx.s.look,triangles)
   }

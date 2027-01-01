@@ -1,5 +1,5 @@
 import {packFetch} from '../platform/pack-reader.js'
-import {mapSize,unpackFaceMap} from './face-map.js'
+import {mapSize,toneRange,unpackFaceMap} from './face-map.js'
 import * as T from 'three'
 import {bodyPatchMap,bodyPatchGLSL} from './body-variation.js'
 import {microGLSL} from './micro.js'
@@ -34,7 +34,7 @@ export function updateSkinHighlights(uniforms,look,s=readSkin(look)){
 export function skinMaterial(complexion){
   const lut=diffusionMap(),color=new T.Color()
   const map=complexion.uniforms.dermis.value
-  let stamp,patchesLoaded=false
+  let stamp,toned,patchesLoaded=false
   const uniforms={skinDiffusion:{value:lut}}
   for(const key of ['Photo','Coverage','Surface','Gain','Spread','Back','Oil','Light','Relief','Pattern','Region','Specks','Patches']){
     uniforms['skin'+key]={value:new T.Vector4()}
@@ -57,6 +57,16 @@ export function skinMaterial(complexion){
       }
       stamp=look.faceMap
     }
+    if(toned!==look.faceTone){
+      if(look.faceTone){
+        const bytes=unpackFaceMap(look.faceTone),data=map.image.data
+        for(let i=0,j=12*mapSize*mapSize;i<bytes.length;i+=3,j+=4){
+          data[j]=bytes[i];data[j+1]=bytes[i+1];data[j+2]=bytes[i+2]
+        }
+        map.needsUpdate=true
+      }
+      toned=look.faceTone
+    }
     uniforms.skinPhoto.value.set(stamp?s.skinMapDepth*.01:0,stamp?s.skinMapRed*.01:0,s.skinMapWarm*.01,s.skinClusters*.01)
     uniforms.skinCoverage.value.set(s.skinMapNose*.01,s.skinMapCheek*.01,s.skinMapOuter*.01,stamp?s.skinMapSheen*.01:0)
     uniforms.skinSurface.value.set(s.skinCheekOil*.01,s.skinOilBreak*.01,s.skinPoreZone*.01,s.skinGrain*.01)
@@ -70,7 +80,7 @@ export function skinMaterial(complexion){
     uniforms.skinRelief.value.set(s.skinPoreScale*.01,s.skinLines*.01,s.skinDry*.01,s.skinCavity*.01)
     uniforms.skinPattern.value.set(s.skinMottle*.01,s.skinFreckleSize*.01,s.skinFreckleDark*.01,s.skinSpots*.01)
     uniforms.skinRegion.value.set(s.skinEye*.01,s.skinJoint*.01,s.skinSun*.01,s.skinIndirectAO*.01)
-    uniforms.skinSpecks.value.set(s.skinBodySpots*.01,0,s.skinCrevice*.01,0)
+    uniforms.skinSpecks.value.set(s.skinBodySpots*.01,0,s.skinCrevice*.01,toned?s.skinMapTone*.01:0)
     updateSkinHighlights(uniforms,look,s)
     complexion.uniforms.skinFinish.value.set(s.skinTexture*.01,s.skinRoughness*.01,s.skinFlush*.01,s.skinFreckles*.01)
     return s
@@ -167,6 +177,12 @@ SkinSample sampleSkin(vec3 p,vec3 base){
   vec3 varied=tone*exp(vec3(.12,-.34,-.23)*flush-vec3(.87,1.37,1.63)*pigment
                 -vec3(.39,.53,.27)*eyes*skinRegion.x-vec3(.29,.47,.68)*sun*skinRegion.z);
   varied*=exp(red*vec3(.27,-.32,-.48));
+  if(skinSpecks.w>0.){
+    // The photo's own skin color. The map already fades toward the ears.
+    vec2 uv=(p.xy-vec2(0.,1.59))/.18+.5;
+    float inside=smoothstep(.042,.05,p.z)*(1.-smoothstep(.47,.5,max(abs(uv.x-.5),abs(uv.y-.5))));
+    varied*=exp((texture(dermis,vec3(uv,3.)).rgb-128./255.)*${(toneRange*255/127).toFixed(4)}*inside*skinSpecks.w);
+  }
   varied*=1.+front*skinSurface.w*((fine.r-.5)*.34+(fine.a-.5)*.17+(spots.g-.5)*.18);
   varied*=1.+.136*dry-.19*lines-.081*sweat;
   varied*=exp(-skinSpecks.z*(1.+pores)*relief.cavity*vec3(.30,.39,.45));

@@ -297,3 +297,17 @@ test('zoom changes active detail, and orbit only sorts the private draw indices'
   parent.add(view.mesh);view.dispose()
   assert.equal(parent.children.length,0)
 })
+test('photo streaks reach the mesh texture and the fine hairs, plain hair keeps its look',t=>{
+  const {bake,fibers}=sample(true),n=fibers.ids.length,tones=new Uint8Array(n*N)
+  // One bright and one dark lock.
+  for(let i=0;i<n;i++)tones.fill(bake.fiberLocks[i]?180:60,i*N,(i+1)*N)
+  const plain=hybridHair(bake,fibers,null,null),photo=hybridHair(bake,{...fibers,tones},null,null)
+  t.after(()=>{plain.dispose();photo.dispose()})
+  assert.equal(plain.uniforms.lockTone,undefined)
+  const {lockTone,fiberTone}=photo.uniforms
+  assert.equal(lockTone.value.image.data[0],60)
+  assert.equal(lockTone.value.image.data[N],180)
+  assert.deepEqual(fiberTone.value.image.data.subarray(0,2*N),tones.subarray(0,2*N))
+  for(const layer of photo.mesh.children)assert.ok(layer.material.defines.PHOTO_TONE)
+  for(const layer of plain.mesh.children)assert.ok(!layer.material.defines?.PHOTO_TONE)
+})

@@ -9,7 +9,7 @@ const color=rgb=>'#'+rgb.map(x=>Math.round(clamp(x,0,225)).toString(16).padStart
 // component freely can cancel a warm shadow with an implausible green hair.
 // Search a neutral-to-warm pigment range in brightness and saturation.
 function pigment(tone,warmth){
-  const g=clamp(tone,8,185),a=clamp(warmth,0,1.6)
+  const g=clamp(tone,20,185),a=clamp(warmth,.15,1.6)
   return color([g*(1+.57*a),g,g*(1-.29*a)])
 }
 const square=x=>x*x
@@ -138,10 +138,10 @@ export async function searchBrows(state,sampler,target,progress){
       const base=best.state,t=tone,a=warmth
       for(const sign of [-1,1]){
         const look={...base.look}
-        const value=key==='tone'?clamp(t+size*.48*sign,8,185):t
-        const chroma=key==='warmth'?clamp(a+.01*size*sign,0,1.6):a
+        const value=key==='tone'?clamp(t+size*.48*sign,20,185):t
+        const chroma=key==='warmth'?clamp(a+.01*size*sign,.15,1.6):a
         if(key==='tone'||key==='warmth')look.browColor=pigment(value,chroma)
-        else look[key]=clamp(look[key]+Math.round(size*.5)*sign,key==='browDensity'?35:0)
+        else look[key]=clamp(look[key]+Math.round(size*.5)*sign,key==='browDensity'?35:key==='browSoftness'?24:0,key==='browDensity'?82:100)
         const trial=await evaluate({...base,look})
         if(trial.total<best.total){best=trial;tone=value;warmth=chroma}
       }

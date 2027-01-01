@@ -32,7 +32,7 @@ function changed(before,after){
 
 // Work against a neutral copy. The live editor owns the render buffers and
 // the outer task, while Auto Align's internal edits only touch this copy.
-async function solve(ctx,stage,image,signal,step){
+async function solve(ctx,stage,image,signal,step,lights){
   const base=ctx.snapshot()
   base.head.expression={}
   base.head.rawExpression={}
@@ -87,7 +87,7 @@ async function solve(ctx,stage,image,signal,step){
   if(!view)throw Error('Too few landmarks. Use a clear, centered front portrait.')
   Object.assign(item,view.measure(ctx.fitIdentity(false,base),'photo').placement)
   const {state,info}=stage==='brows'?await fitBrows(ctx,base,data,step):
-    stage==='lighting'?await fitLight(ctx,base,pair,data,step,true):
+    stage==='lighting'?await fitLight(ctx,base,pair,data,step,true,lights):
       await fitColors(ctx,base,pair,data,step,stage==='complexion')
   if(!info.changed)return {message:info.reason}
   const head=stage==='brows'?changed(base.head,{anatomy:state.head.anatomy}):{}
@@ -107,7 +107,7 @@ export async function fitPortrait({ctx,state,imageUrl,imageId,stage,signal,onPro
 export const portraitStages=stages
 // Fit one appearance stage from a local front portrait URL. Commits a single
 // undoable edit, or none when the stage finds no reliable improvement.
-export async function fitPortraitImage({ctx,url,stage,signal,onProgress}){
+export async function fitPortraitImage({ctx,url,stage,signal,onProgress,lights}){
   if(!stages.includes(stage))throw Error('Choose a portrait fitting stage.')
   if(typeof url!=='string'||!url.startsWith('blob:'))throw Error('This local portrait is unavailable. Check the selected image.')
   const {s,origin}=ctx
@@ -149,7 +149,7 @@ export async function fitPortraitImage({ctx,url,stage,signal,onProgress}){
       if(event.key==='Escape'){event.stopImmediatePropagation();cancel.abort()}
     }
     window.addEventListener('keydown',escape,{capture:true})
-    try{return await solve(ctx,stage,image,signal,step)}
+    try{return await solve(ctx,stage,image,signal,step,lights)}
     catch(error){return {error}}
     finally{
       window.removeEventListener('keydown',escape,{capture:true})

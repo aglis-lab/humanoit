@@ -5,7 +5,8 @@ import {Quaternion,Vector3} from 'three'
 import {chunks} from '../../src/rig/sparse.js'
 import {N,stride,settings} from '../../src/hair-studio/curves.js'
 import {buildLocks} from '../../src/hair-studio/locks/build.js'
-import {gamePackage,staticMesh} from '../../src/hair-studio/locks/game.js'
+import {gamePackage,staticMesh,gameHairCards} from '../../src/hair-studio/locks/game.js'
+import {lockPigment} from '../../src/hair-studio/locks/game-glb.js'
 import {frameFringe,midCoverage} from '../../src/hair-studio/locks/game-core.js'
 import {gameRig,clipFor} from '../../src/hair-studio/locks/game-rig.js'
 
@@ -131,6 +132,25 @@ test('static cards keep fitted portrait coordinates and the actual coverage atla
   assert.ok(bake.cards.atlas.coverage.every((v,i)=>i%4||pixels[i+3]===v))
   mesh.dispose()
   assert.equal(disposed.length,4)
+})
+
+test('photographed hair pigment stays grounded and gameHairCards builds 2-pass depth-writing cards',()=>{
+  const photoFibers={...fibers,tones:new Uint8Array(count*N).fill(195)}
+  const hotLook={hairColor:'#c66e2e',groom:{...settings('custom'),streaks:246,rootColor:'#9f4112',renderMode:'strands'}}
+  const {pigment}=lockPigment(bake,photoFibers,hotLook)
+  const c=pigment(0,.5,.1)
+  // Strands self-shadow compensation must not blow dark brown hair into neon orange.
+  assert.ok(c.r<.48&&c.g<.34&&c.r/Math.max(c.g,.01)<3.0,JSON.stringify({r:c.r,g:c.g,b:c.b}))
+  const group=gameHairCards(bake,photoFibers,hotLook)
+  assert.ok(group.children.length>=1&&group.children.length<=2)
+  for(const child of group.children){
+    assert.equal(child.material.transparent,false)
+    assert.equal(child.material.depthWrite,true)
+    assert.ok(child.material.alphaTest>=.22&&child.material.alphaTest<=.5)
+    assert.equal(child.material.map.image.width,2048)
+    assert.ok(child.material.normalMap&&child.material.roughnessMap&&child.material.anisotropyMap)
+  }
+  group.dispose()
 })
 
 test('an example is explicit, an incompatible supplied clip is rejected',async()=>{

@@ -20,7 +20,7 @@ export async function fitPhotos({ctx,state,nodeId,imageUrl,signal,onProgress}){
 // Run Auto Align on temporary photographs. The board, its cameras and the
 // saved attachments stay untouched. Views are [{angle,url,flip}] where the
 // angle is Front, Side or Back for the body and Front, Left or Right for the face.
-export async function fitPhotoViews({ctx,views,face,scope,signal,onProgress}){
+export async function fitPhotoViews({ctx,views,face,scope,signal,onProgress,dense}){
   const {s,origin}=ctx
   if(s.engine!=='epic'||s.rig||!face&&ctx.fixed)throw Error('Open an editable, unrigged MetaHuman project.')
   if(ctx.pending||ctx.loading||ctx.motion.active||ctx.motion.dynamic)throw Error('Stop motion and finish the current edit before fitting.')
@@ -55,7 +55,7 @@ export async function fitPhotoViews({ctx,views,face,scope,signal,onProgress}){
   unchanged()
   let last=0
   const result=await autoAlign(ctx,pairs,face,scope,undefined,{
-    temporaryPhotos:true,
+    temporaryPhotos:true,dense,
     // The editor task owns the live rig during the iterative solve.
     guard,beforeCommit:unchanged,
     async onProgress(text){

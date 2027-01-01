@@ -16,7 +16,7 @@ const bilateral=[
 ]
 const center=[[2935,6,.65],[17088,1,1],[17148,2,1],[2909,0,.8],[2905,13,.4],[12691,14,.4],
   [2879,17,.8],[16958,175,.45],[2977,152,1]]
-function faceMarks(body,angle,{points,retry}){
+export function faceMarks(body,angle,{points,retry}){
   const rows=[]
   function add(id,index,weight){
     const photo=points[index]
@@ -106,7 +106,7 @@ function segments(rows,field){
 export function createView(ctx,pair,detection,portrait,scope){
   const {body}=ctx,{angle,key}=pair
   const face=portrait||['face','eyes','mouth'].includes(scope)
-  const marks=face?faceMarks(body,angle==='Side'?'Left':angle,detection):
+  const marks=face?[...faceMarks(body,angle==='Side'?'Left':angle,detection),...detection.dense??[]]:
     jointMarks(body,angle,detection,scope,ctx.model,ctx.side||'both')
   const local=scope==='feet'||scope==='hands'
   if(local&&!marks.some(m=>m.origin))return

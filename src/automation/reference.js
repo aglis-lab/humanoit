@@ -9,7 +9,7 @@ const boardKeys={Front:['Front',false],Side:['Side',false],Back:['Back',false],
 // Only short, deliberate messages may cross the bridge.
 const fail=e=>e instanceof CommandError||e?.name==='AbortError'?e:new CommandError(String(e?.message||'Could not complete this step.').slice(0,180))
 
-function images(ctx,files,signal){
+export function images(ctx,files,signal){
   const urls=[]
   async function open(source){
     signal.throwIfAborted()

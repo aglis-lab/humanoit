@@ -32,7 +32,7 @@ export async function autoAlign(ctx,pairs,face,scope,onOutline,options={}){
   finally{visible?.dispose()}
 }
 
-async function align(ctx,pairs,face,scope,onOutline,display,{temporaryPhotos,guard,beforeCommit,onProgress}){
+async function align(ctx,pairs,face,scope,onOutline,display,{temporaryPhotos,dense,guard,beforeCommit,onProgress}){
   if(ctx.loading||ctx.pending)return
   if(ctx.motion.active)return ctx.notify('Stop motion playback before fitting a still pose.',true)
   if(!pairs.length)return ctx.notify('Add a reference first.')
@@ -115,6 +115,7 @@ async function align(ctx,pairs,face,scope,onOutline,display,{temporaryPhotos,gua
         }
         if(!face&&pair.angle==='Side'&&['both','body','glutes'].includes(scope)&&ctx.body.engine==='epic'&&data.inside)
           data.hip=hipCrop(image,pair.item().flip,data)
+        if(dense?.[pair.angle])data.dense=dense[pair.angle]
         const view=!data.error&&createView(ctx,pair,data,face,locked&&facial?'photo':scope)
         if(!view){skip.push(pair.angle+' · '+(data.error||'Too few visible points'));continue}
         if(face&&!locked&&pair.angle==='Front'&&['face','shape','eyes'].includes(scope)&&neutralEyes(original.head))
