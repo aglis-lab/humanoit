@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {strFromU8,unzipSync} from 'fflate'
 import {bake,readStyle} from '../../src/hair-studio/bake.js'
-import {guides,settings,stride} from '../../src/hair-studio/curves.js'
+import {guides,settings,stride,validateGroom} from '../../src/hair-studio/curves.js'
 import {decodeAsset,fitDefaults} from '../../src/hair-studio/import.js'
 import {confirmHairExport,exportGroom} from '../../src/hair-studio/export-terms.js'
 
@@ -144,4 +144,42 @@ test('only the approved strand digest identifies original library hair',async()=
   assert.match(strFromU8(files['TERMS.txt']),/SAFE-Hair/)
   includeHairNotice(files,groom,undefined,strandSha256)
   assert.match(strFromU8(files['TERMS.txt']),/Humanoit Content Library/)
+})
+
+test('hair made here exports without a prompt or notice, and unknown strands keep the portrait terms',async t=>{
+  const {prompts,files}=browser(t)
+  const {researchHair}=await import('../../src/hair-studio/export-terms.js')
+  for(const origin of ['locks','views']){
+    const ctx=portrait()
+    ctx.s.look.groom.origin=origin
+    await bake(ctx,'style')
+    const bytes=await files.pop().blob.arrayBuffer()
+    assert.equal(unzipSync(new Uint8Array(bytes))['TERMS.txt'],undefined)
+    // The mark survives the file, so the next export is clean too.
+    const copy=readStyle(bytes)
+    assert.equal(copy.groom.origin,origin)
+    assert.equal(researchHair(copy.groom,decodeAsset(copy.asset)),false)
+  }
+  assert.equal(prompts.length,0)
+  for(const origin of [undefined,'safe-hair','library'])
+    assert.equal(researchHair({...custom(),strandOnly:true,origin},{strandOnly:true}),true)
+  // Without strandOnly the mark means nothing.
+  assert.equal(researchHair({...custom(),origin:'locks'},{follicleIds:Uint32Array.of(0)}),true)
+})
+
+test('only known origins on strand styles are valid',()=>{
+  const strands={...custom(),strandOnly:true}
+  validateGroom({...strands,origin:'locks'},true)
+  for(const bad of [{...strands,origin:'safe-hair'},{...strands,origin:1},{...custom(),origin:'locks'}])
+    assert.throws(()=>validateGroom(bad,true),/Invalid hairstyle data/)
+})
+
+test('copying the finish of a marked style never marks a SAFE-Hair portrait',async()=>{
+  const {portraitChoice}=await import('../../src/hair-studio/safe-hair.js')
+  const own={...custom(),strandOnly:true,strandDetail:true,origin:'locks',accent:'#aa5533'}
+  const draft={color:'#332211',groom:{...custom(),strandOnly:true}}
+  const choice=portraitChoice(draft.groom,draft.color,undefined,{hair:'studio',hairColor:'#553322',groom:own})
+  choice.select(draft,false,true)
+  assert.equal(draft.groom.accent,'#aa5533')
+  assert.equal(draft.groom.origin,undefined)
 })

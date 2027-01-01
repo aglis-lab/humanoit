@@ -52,7 +52,7 @@ export function referenceStyle(views,radius,{name='Reference hair',seed=71,rende
   // Hybrid mesh cards work for combed cuts when requested; coils and beards
   // break up into cards and stay as strands.
   const mode=renderMode==='hybrid'&&!report.coils&&!report.beard?'hybrid':'strands'
-  const groom={...settings('custom'),title:name.slice(0,64),fit:{...fitDefaults,follow:false},strandOnly:true,pending:false,
+  const groom={...settings('custom'),title:name.slice(0,64),fit:{...fitDefaults,follow:false},strandOnly:true,origin:'views',pending:false,
     density:data.links.length,clump:0,frizz:0,hold:rootHold(data.fibers),renderMode:mode,strandDetail:true,
     width:72,gloss:44,roots:26,tips:0,rootFade:3,scalpTint:85,strandDepth:48,tipFullness:68,strandChroma:0,stiffness:84,damping:32,
     rootColor:hex(rootColor),rootLength,rootFeather:26,accent:hex(accent),edits}

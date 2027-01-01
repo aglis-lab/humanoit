@@ -14,7 +14,7 @@ With front, side and back views of the same haircut, a paired assistant can buil
 
 The result is a normal strand style. Cut, comb, dye and save it like any other. **Finish** adds two controls while **Detailed strands** is on. **Photo streaks** scales the measured streaks. **Scalp tint** darkens the skin where hair grows, so a part reads as scalp and not as a bright line. Photo hair also draws the solid core of each strand a second time, so single hairs stay crisp. That pass pauses while you drag the view. In Hybrid, the measured streaks also color the mesh locks. Styles with streaks use a newer .hair layout that earlier versions of Humanoit cannot open.
 
-Reconstructed hair stays labeled as research hair on export. Clear the rights to the source images yourself. See the [quickstart](../mcp/QUICKSTART.md#match-four-views-hair-included) for the full route.
+Hair grown this way exports without research terms. Clear the rights to the source images yourself. Styles saved before this origin was recorded keep the SAFE-Hair notice until you grow them again. See the [quickstart](../mcp/QUICKSTART.md#match-four-views-hair-included) for the full route.
 
 ## Match a front and side photo
 

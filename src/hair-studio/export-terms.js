@@ -1,6 +1,7 @@
 import {preference} from '../app/preferences.js'
 import {libraryItems} from '../../services/content-catalog.mjs'
 import {createExportNotice} from '../epic/export-terms.js'
+import {hairOrigins} from './curves.js'
 
 const researchNotice=[
   'Portrait hair generated with SAFE-Hair. Internal noncommercial research only.',
@@ -18,8 +19,13 @@ const confirmResearch=createExportNotice('humanoit.export.safe-hair.v1','Portrai
   <p>Fitted strands can retain source data. Do not redistribute USC-HairSalon data or the reference template.</p>
   <p>By selecting “I agree and download”, I agree to these terms for this and subsequent portrait hair exports in this tab.</p>`)
 
+// Hair built here from a lock recipe or grown from the user's own views never
+// touches SAFE-Hair. Strands without this mark can come from anywhere, so
+// they keep the portrait terms. Never add the mark to SAFE-Hair results.
+export const ownHair=groom=>!!groom?.strandOnly&&hairOrigins.includes(groom.origin)
+
 export function researchHair(groom,asset,assetId){
-  return groom?.cut==='custom'&&!original.has(assetId)&&!!(groom.strandOnly||asset?.strandOnly||asset?.follicleIds)
+  return groom?.cut==='custom'&&!original.has(assetId)&&!ownHair(groom)&&!!(groom.strandOnly||asset?.strandOnly||asset?.follicleIds)
 }
 
 // Neutral exports switch even a wireframe viewport back to Studio. Inspect
@@ -32,8 +38,8 @@ export function exportGroom(look,studio,kind){
   return look.hair==='studio'&&look.showHair!==false&&!covered?look.groom:null
 }
 
-// Strand-only is a storage format. Only a content-addressed asset from
-// the approved catalog can override the default portrait terms.
+// Strand-only is a storage format. Only a content-addressed asset from the
+// approved catalog or a recorded origin can override the portrait terms.
 const original=new Map(libraryItems.filter(item=>item.kind==='hairstyle'&&item.strandSha256)
   .map(item=>[item.strandSha256,item.title]))
 function sourceTerms(groom,asset,assetId){
